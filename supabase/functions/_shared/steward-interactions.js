@@ -1,3 +1,4 @@
+import {submitDefenceForDriver} from './defence-review.js';
 import {noResponseInteraction} from './no-response.js';
 import {thirdInteraction} from './third-driver.js';
 import {draftExplanation,postVoteProgress,APP_ID,completeVerdict,syncTicketLock,deleteTicket,ticketDeleteAccess,verdictView,tally,idOK,evidenceLinks,penalties,accessFor,button,rowButtons,makeSession,caseAccess,notifyDefence,reviewChannel,evidenceTicket,collectEvidence,sendOutcomes} from './stewards.js';
@@ -69,8 +70,10 @@ export async function stewardInteraction(i,s,waitUntil) {
      if(user.id!==driver||c.status!==(phase==='report'?'awaiting_report_evidence':'awaiting_defence_evidence'))throw Error('This private evidence ticket is no longer available.');
      const channel=await evidenceTicket(s,c,await s.route(c.route_id),phase);return 'Open your private evidence ticket, add any clips and press Submit:\nhttps://discord.com/channels/'+s.guild+'/'+channel;
    });
+   if(kind==='f7r-stew-defencereview')return defer(async()=>{if(!/^\\d+$/.test(selectedTarget||''))throw Error('Open the staff confirmation again.');const c=await s.incident(reference);return submitDefenceForDriver(s,c,user.id,i.channel_id,selectedTarget);});
    if(['f7r-stew-finish-report','f7r-stew-finish-defence'].includes(kind))return defer(async()=>{
      const c=await s.incident(reference),phase=kind.endsWith('report')?'report':'defence',driver=phase==='report'?c.reporter_id:c.accused_id;
+     if(phase==='defence'&&user.id!==driver)return submitDefenceForDriver(s,c,user.id,i.channel_id);
      if(user.id!==driver||i.channel_id!==c.data[phase+'_ticket']||c.status!==(phase==='report'?'awaiting_report_evidence':'awaiting_defence_evidence'))throw Error('This submission is locked or is not your private evidence ticket.');
      const evidence=await collectEvidence(s,c,phase,driver),updated=await s.action(c,user.id,false,phase==='report'?'finish_report':'defence',evidence,c.revision);
      let locked=true;try{await s.discord('/channels/'+i.channel_id+'/permissions/'+driver,'PUT',{type:1,allow:'0',deny:'1024'});}catch{locked=false;}
