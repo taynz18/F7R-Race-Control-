@@ -113,6 +113,7 @@ async function discordAction(action, details = {}) {
   discordBusy = true;
   const status = $('discord-status');
   const generation = checkGeneration;
+  let removalNotice;
   if (action !== 'roster' || !activeRoster) status.textContent = 'Contacting Discord attendance service…';
   try {
     const data = await requestDiscordAttendance(action, details);
@@ -211,6 +212,9 @@ async function discordAction(action, details = {}) {
       if (data.dmStatus === 'failed') status.textContent += ' Seat confirmed, but the DM could not be sent. The driver may have DMs disabled.';
       if (data.dmStatus === 'uncertain') status.textContent += ' Seat confirmed. DM delivery could not be verified; check with the driver.';
       document.activeElement?.blur();
+    } else if (action === 'remove_seat') {
+      removalNotice = data.refreshed ? 'Driver returned to reserves and Discord lineup updated.' : 'Driver returned to reserves. Discord could not refresh the message; reload this attendance to retry.';
+      document.activeElement?.blur();
     } else if (action === 'post') {
       $('attendance-link').href = data.url;
       $('attendance-link').hidden = false;
@@ -300,6 +304,19 @@ async function discordAction(action, details = {}) {
             confirm.onclick = () => discordAction('confirm_reserve', {...details, driverId:driver.driver_id, team:teamPicker.value, moving});
             item.append(teamPicker, confirm);
           }
+          if (driver && !driver.checked_out_at && (driver.placement === 'Full-time' || driver.confirmed_at) && details.channelId) {
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'secondary';
+            remove.textContent = 'Remove from seat';
+            remove.setAttribute('aria-label','Remove ' + driver.driver_name + ' from seat');
+            remove.onclick = () => {
+              if (window.confirm('Remove ' + driver.driver_name + ' from ' + driver.team + ' and return them to reserves for this attendance? Their Discord roles will stay unchanged.')) {
+                discordAction('remove_seat', {...details,driverId:driver.driver_id,team:driver.team});
+              }
+            };
+            item.append(' ',remove);
+          }
           list.append(item);
         }
         card.append(heading, list);
@@ -311,6 +328,10 @@ async function discordAction(action, details = {}) {
     if (generation === checkGeneration) status.textContent = error.message;
   } finally {
     discordBusy = false;
+  }
+  if (removalNotice && generation === checkGeneration) {
+    await discordAction('roster', {messageId:details.messageId,channelId:details.channelId});
+    status.textContent = removalNotice;
   }
 }
 $('discord-check').onclick = () => discordAction('options');

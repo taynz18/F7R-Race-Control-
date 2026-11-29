@@ -81,7 +81,7 @@ Deno.serve(async (request) => {
       return reply({error: "Approved race admin access required."}, 403);
     }
     const input = await request.json().catch(() => null);
-    if (!["options", "preview", "post", "roster", "reminder_stop", "emoji_setup", "emoji_save", "confirm_reserve", "game_settings", "save_game_settings"].includes(input?.action)) return reply({error: "Invalid action."}, 400);
+    if (!["options", "preview", "post", "roster", "reminder_stop", "emoji_setup", "emoji_save", "confirm_reserve", "remove_seat", "game_settings", "save_game_settings"].includes(input?.action)) return reply({error: "Invalid action."}, 400);
     const token = Deno.env.get("F7R_DISCORD_BOT_TOKEN");
     const guild = Deno.env.get("F7R_DISCORD_SERVER_ID");
     if (!token || !snowflake(guild)) return reply({error: "Set the bot token and F7R server ID in Supabase."}, 503);
@@ -114,6 +114,25 @@ Deno.serve(async (request) => {
       const refreshed = await refreshDiscordRoster({message:post,channel_id:input.channelId},guild,service,postConfig).catch(()=>false);
       const dmStatus = await sendReserveConfirmation({token,driverId:input.driverId,team:input.team,guild,channelId:input.channelId,messageId:post.id});
       return reply({refreshed,dmStatus});
+    }
+    if (input.action === "remove_seat") {
+      if (!snowflake(input.channelId) || !snowflake(input.messageId) || !snowflake(input.driverId)) return reply({error:"Open the roster with its Discord message link."},400);
+      const channel = await fetch(api+"/channels/"+input.channelId,{headers:discordHeaders});
+      if (!channel.ok || (await channel.json()).guild_id!==guild) return reply({error:"That channel is outside the configured server."},400);
+      const message = await fetch(api+"/channels/"+input.channelId+"/messages/"+input.messageId,{headers:discordHeaders});
+      if (!message.ok) return reply({error:"Could not open the check-in message."},502);
+      const post = await message.json(),service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      const postConfig = post.author?.id==="1004676760815796334" ? await readPostConfig(post,guild,service) : null;
+      if (post.id!==input.messageId || !postConfig?.fields.some(field=>field.name===input.team)) return reply({error:"This is not a team in the selected F7R check-in."},400);
+      const removed = await fetch(url+"/rest/v1/rpc/f7r_remove_discord_seat",{
+        method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},
+        body:JSON.stringify({p_guild:guild,p_message:post.id,p_driver:input.driverId,p_team:input.team})
+      });
+      if (!removed.ok) return reply({error:"Could not return this driver to reserves."},502);
+      const outcome = await removed.json();
+      if (outcome!=="Removed") return reply({error:outcome},409);
+      const refreshed = await refreshDiscordRoster({message:post,channel_id:input.channelId},guild,service,postConfig).catch(()=>false);
+      return reply({removed:true,refreshed});
     }
     if (input.action === "roster") {
       if (!snowflake(input.messageId)) return reply({error: "Enter a valid Discord message ID."}, 400);
@@ -394,4 +413,3 @@ Deno.serve(async (request) => {
     return reply({error:"Discord attendance service is unavailable."},502);
   }
 });
-
