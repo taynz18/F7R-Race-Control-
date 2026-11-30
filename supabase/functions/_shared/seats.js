@@ -5,17 +5,33 @@ const display=new Intl.DisplayNames(['en'],{type:'region'}),cleanKey=s=>String(s
 const regionFlag=code=>String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)));
 const ukFlag=suffix=>'🏴'+String.fromCodePoint(...[...'gb'+suffix].map(c=>0xe0000+c.charCodeAt(0)),0xe007f);
 const special=[{code:'ENG',name:'England',flag:ukFlag('eng')},{code:'SCO',name:'Scotland',flag:ukFlag('sct')},{code:'WAL',name:'Wales',flag:ukFlag('wls')},{code:'NIR',name:'Northern Ireland',flag:'🇬🇧'}];
-export const COUNTRIES=[...special,...ISO.map(code=>({code,name:display.of(code),flag:regionFlag(code)}))];
+export const COUNTRIES=[...special,{code:'XK',name:'Kosovo',flag:regionFlag('XK')},...ISO.map(code=>({code,name:display.of(code),flag:regionFlag(code)}))];
 export const COUNTRY_OPTIONS=['ENG','SCO','WAL','NIR','GB','IE','FR','DE','NL','BE','ES','PT','IT','CH','AT','DK','SE','NO','FI','PL','US','CA','AU','NZ'].map(code=>{const c=COUNTRIES.find(c=>c.code===code);return {label:c.name,value:code};}).concat({label:'Other country (enter below)',value:'OTHER'});
-export function country(value){const aliases={uk:'GB',britain:'GB',greatbritain:'GB',unitedstates:'US',usa:'US',holland:'NL',czechrepublic:'CZ',southkorea:'KR',turkey:'TR'};const key=cleanKey(value),code=aliases[key];const c=COUNTRIES.find(c=>c.code===code||cleanKey(c.code)===key||cleanKey(c.name)===key);if(!c)throw Error('Choose a country, or enter its full name under Other country.');return c;}
+export function country(value){const aliases={uk:'GB',britain:'GB',greatbritain:'GB',unitedstates:'US',unitedstatesofamerica:'US',america:'US',usa:'US',uae:'AE',holland:'NL',czechrepublic:'CZ',southkorea:'KR',turkey:'TR'};const key=cleanKey(value),code=aliases[key];const c=COUNTRIES.find(c=>c.code===code||cleanKey(c.code)===key||cleanKey(c.name)===key);if(!c)throw Error('Choose a country, or enter its full name under Other country.');return c;}
 const nameText=(value,label)=>{const n=String(value||'').normalize('NFC').trim().replace(/\s+/g,' ');if(!n||[...n].length>60||/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/u.test(n))throw Error('Check '+label+' (1–60 characters, without hidden formatting).');return n;};
+export function searchSeatCountries(query){
+ const text=String(query||'').trim();if(!text||text.length>80)throw Error('Type a country name or code, such as United States, USA or England.');
+ try{return [country(text)];}catch{}
+ const key=cleanKey(text),matches=COUNTRIES.filter(c=>cleanKey(c.name).includes(key)||cleanKey(c.code)===key).sort((a,b)=>a.name.localeCompare(b.name));
+ if(!key||!matches.length)throw Error('No matching country. Type its full name or country code.');
+ if(matches.length>25)throw Error('Too many country matches. Type a few more letters or the full country name.');
+ return matches;
+}
+export function seatIntake(fields,series){
+ if(!SERIES[series])throw Error('Choose F1, ACC or LMU.');
+ const discord_name=nameText(fields.discord_name,'Discord name'),gamertag=nameText(fields.gamertag,'gamer tag'),real_name=nameText(fields.real_name,'real name');
+ if(series==='LMU'&&(real_name.split(' ').length<2||!real_name.split(' ').every(w=>/\p{L}/u.test(w))))throw Error('LMU requires your first and last real name.');
+ const race_number=String(fields.race_number||'').trim();if(!/^\d{1,3}$/.test(race_number))throw Error('Enter a race number from 0 to 999.');
+ return {discord_name,gamertag,real_name,race_number,online:discord_name,profile_version:2};
+}
 export function seatProfile(series,fields){
+ if(fields.profile_version===2){const intake=seatIntake(fields,series);fields={...fields,...intake,online:series==='LMU'?intake.real_name:intake.discord_name};}
  if(!SERIES[series])throw Error('Choose F1, ACC or LMU.');
  const online_name=nameText(fields.online,'online name'),racing_name=series==='LMU'?online_name:nameText(fields.gamertag,'gamer tag');
  if(series==='LMU'&&(online_name.split(' ').length<2||!online_name.split(' ').every(w=>/\p{L}/u.test(w))))throw Error('LMU requires your first and last racing name, not a gamer tag.');
  if(series==='LMU'&&!['Hypercar','GT3'].includes(fields.class))throw Error('Choose Hypercar or GT3 for your LMU seat request.');
  const c=country(fields.country==='OTHER'?fields.other:fields.country),maxName=32-3-[...c.flag].length,nickname_name=[...racing_name].slice(0,maxName).join('').trim(),nickname=nickname_name+' | '+c.flag;
- return {...(series==='LMU'?{lmu_class:fields.class}:{}),online_name,racing_name,country:c.name,country_code:c.code,flag:c.flag,nickname,nickname_shortened:nickname_name!==racing_name};
+ return {...(fields.profile_version===2?{profile_version:2,discord_name:fields.discord_name,gamertag:fields.gamertag,real_name:fields.real_name,race_number:fields.race_number}:{}),...(series==='LMU'?{lmu_class:fields.class}:{}),online_name,racing_name,country:c.name,country_code:c.code,flag:c.flag,nickname,nickname_shortened:nickname_name!==racing_name};
 }
 export async function seatSettings(s){return (await s.db('f7r_seat_settings?guild_id=eq.'+s.guild))[0];}
 export async function seatRequest(s,id){if(!uuidOK(id))throw Error('Invalid seat request.');const t=(await s.db('f7r_seat_requests?guild_id=eq.'+s.guild+'&id=eq.'+id))[0];if(!t)throw Error('Seat request not found.');return t;}
@@ -34,7 +50,7 @@ export const seatURL=(s,t)=>'https://discord.com/channels/'+s.guild+'/'+t.channe
 export const seatChannelName=t=>t.series.toLowerCase()+'-'+t.number+'-'+(t.profile.racing_name.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55)||'driver');
 export function seatControls(t){if(['deleted','deleting','draft','opening'].includes(t.status))return [];return rowButtons([...(t.status==='waiting'?[button('Seat acquired','f7r-seat-acquire:'+t.id,3),button('Close request','f7r-seat-close:'+t.id)]:t.status==='assigning'?[button('Retry approved seat roles','f7r-seat-retry:'+t.id,3)]:[]),button('Delete ticket · staff','f7r-seat-delete:'+t.id,4)]);}
 const escape=s=>safeText(s).replace(/[\\*_~`|]/g,'\\$&');
-export function seatEmbed(t){return {title:t.series+' · Full-time seat request #'+t.number,color:SERIES[t.series].colour,description:'Driver: <@'+t.driver_id+'>\nOnline name: '+escape(t.profile.online_name)+'\n'+(t.series==='LMU'?'Racing name: ':'Gamer tag: ')+escape(t.profile.racing_name)+(t.series==='LMU'?'\nClass: '+(t.profile.lmu_class||'Not specified (existing request)'):'')+'\nCountry: '+t.profile.country+' '+t.profile.flag+'\n**Status: '+({waiting:'Waiting for a full-time seat',assigning:'Seat approved · assigning roles',acquired:'Seat acquired',closed:'Request closed'}[t.status]||t.status)+'**\nRequested: <t:'+Math.floor(Date.parse(t.created_at)/1000)+':f>\n'+(t.profile.nickname_status==='manual_needed'?'Nickname needs staff attention: the bot could not update it.':'Server nickname: '+escape(t.profile.nickname))+(t.decision.reason?'\nStaff note: '+escape(t.decision.reason):'')};}
+export function seatEmbed(t){const p=t.profile,names=p.profile_version===2?'Discord name: '+escape(p.discord_name)+'\nGamertag: '+escape(p.gamertag)+'\nReal name: '+escape(p.real_name)+'\nRace number: '+p.race_number:'Online name: '+escape(p.online_name)+'\n'+(t.series==='LMU'?'Racing name: ':'Gamer tag: ')+escape(p.racing_name);return {title:t.series+' · Full-time seat request #'+t.number,color:SERIES[t.series].colour,description:'Driver: <@'+t.driver_id+'>\n'+names+(t.series==='LMU'?'\nClass: '+(p.lmu_class||'Not specified (existing request)'):'')+'\nCountry: '+p.country+' '+p.flag+'\n**Status: '+({waiting:'Waiting for a full-time seat',assigning:'Seat approved · assigning roles',acquired:'Seat acquired',closed:'Request closed'}[t.status]||t.status)+'**\nRequested: <t:'+Math.floor(Date.parse(t.created_at)/1000)+':f>\n'+(p.nickname_status==='manual_needed'?'Nickname needs staff attention: the bot could not update it.':'Server nickname: '+escape(p.nickname))+(t.decision.reason?'\nStaff note: '+escape(t.decision.reason):'')};}
 export async function seatSummary(s,t){const payload={embeds:[seatEmbed(t)],components:seatControls(t),allowed_mentions:{parse:[]}};let post;if(t.summary_message_id){try{post=await s.discord('/channels/'+t.channel_id+'/messages/'+t.summary_message_id,'PATCH',payload);}catch(e){if(e.status!==404)throw e;}}if(!post)post=await s.discord('/channels/'+t.channel_id+'/messages','POST',{...payload,nonce:t.id.replaceAll('-','').slice(0,20)+'s',enforce_nonce:true});if(t.summary_message_id!==post.id)t=await seatUpdate(s,t,{summary_message_id:post.id});return t;}
 export async function lockSeat(s,t){for(const id of [t.driver_id])await s.discord('/channels/'+t.channel_id+'/permissions/'+id,'PUT',{type:1,allow:'66560',deny:'34816'});}
 export async function finishSeat(s,t){
@@ -53,6 +69,7 @@ export async function finishSeat(s,t){
 }
 export async function openSeatTicket(s,t,actor){
  if(actor!==t.driver_id)throw Error('This is another driver’s application.');
+ if(t.profile.incomplete||!t.profile.nickname)throw Error('Complete all application questions and check your nickname preview first.');
  if(!['draft','opening','waiting'].includes(t.status))throw Error('This request is no longer waiting.');
  if(t.status==='waiting')return seatSummary(s,t);
  const settings=await seatSettings(s);if(!settings?.config.enabled)throw Error('Seat requests are currently closed.');
@@ -72,7 +89,7 @@ export async function deleteSeat(s,t,actor,reason){
 
 export async function publishSeatDesk(s,settings){
  const config=settings.config;if(!config.enabled)throw Error('Enable and save the desk first.');
- const payload={embeds:[{title:'F7R · Full-time seat requests',description:'Looking for a permanent seat? Choose your series to join its waiting list.\n\n**F1 / ACC:** supply your online name, gamer tag and country.\n**LMU:** choose Hypercar or GT3, then supply your first and last racing name and country.\n\nYou will see and confirm your proposed server nickname before your private ticket opens. The nickname applies across this server. Staff will contact you in your ticket when a seat is available.',color:0x27c9ad}],components:[{type:1,components:Object.keys(SERIES).map(name=>({type:2,style:2,label:name,custom_id:'f7r-seat-apply:'+name,emoji:{name:name==='F1'?'🔴':name==='ACC'?'🟢':'🩷'}}))}],allowed_mentions:{parse:[]}};
+ const payload={embeds:[{title:'F7R · Full-time seat requests',description:'Looking for a permanent seat? Choose your series to join its waiting list.\n\n**All series:** supply your Discord name, gamertag, real name, race number and country. Type a country name or code to find it.\n**F1 / ACC nicknames:** gamertag + country flag.\n**LMU nicknames:** real name + country flag; choose Hypercar or GT3 after the form.\n\nYou will see and confirm your proposed server nickname before your private ticket opens. The nickname applies across this server. Staff will contact you in your ticket when a seat is available.',color:0x27c9ad}],components:[{type:1,components:Object.keys(SERIES).map(name=>({type:2,style:2,label:name,custom_id:'f7r-seat-apply:'+name,emoji:{name:name==='F1'?'🔴':name==='ACC'?'🟢':'🩷'}}))}],allowed_mentions:{parse:[]}};
  let post;if(config.message_id){try{post=await s.discord('/channels/'+config.desk_channel_id+'/messages/'+config.message_id,'PATCH',payload);}catch(e){if(e.status!==404)throw e;}}
  if(!post)post=await s.discord('/channels/'+config.desk_channel_id+'/messages','POST',{...payload,nonce:config.desk_channel_id+'seats',enforce_nonce:true});
  const rows=await s.db('f7r_seat_settings?guild_id=eq.'+s.guild+'&revision=eq.'+settings.revision,'PATCH',{config:{...config,message_id:post.id},revision:settings.revision+1});if(!rows.length)throw Error('Desk posted, but settings changed. Refresh settings before publishing again.');

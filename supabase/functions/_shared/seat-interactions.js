@@ -1,3 +1,4 @@
+import {seatIntakeInteraction} from './seat-intake.js';
 import {APP_ID,idOK,button,rowButtons} from './stewards.js';
 import {SERIES,COUNTRY_OPTIONS,seatProfile,seatSettings,seatRequest,seatUpdate,seatStaff,seatRef,seatURL,seatControls,seatSummary,safeSeatRoles,openSeatTicket,finishSeat,lockSeat,deleteSeat} from './seats.js';
 const reply=content=>Response.json({type:4,data:{content,flags:64,allowed_mentions:{parse:[]}}});
@@ -10,16 +11,7 @@ export async function seatInteraction(i,s,waitUntil){
  const user=i.member?.user||i.user;if(!idOK(user?.id)||user.bot||i.guild_id!==s.guild)return reply('Use the seat-request desk in the F7R server.');
  const defer=work=>{waitUntil((async()=>{let result;try{result=await work();}catch(e){console.error('Seat request',kind,e.message);result=e.message||'Seat request unavailable.';}const r=await fetch('https://discord.com/api/v10/webhooks/'+APP_ID+'/'+i.token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(typeof result==='string'?{content:result}:result),allowed_mentions:{parse:[]}})});if(!r.ok)console.error('Seat reply delivery failed',r.status);})().catch(e=>console.error('Seat background task failed',e.message)));return Response.json({type:5,data:{flags:64}});};
  try{
-   if(kind==='f7r-seat-apply'){
-     if(!SERIES[id])throw Error('Choose F1, ACC or LMU.');
-     return modal('f7r-seat-form:'+id,id+' · Full-time seat request',[
-       label(id==='LMU'?'Full racing name (first and last name)':'Your online name',input('online',60)),
-       ...(id==='LMU'?[]:[label('Your in-game gamer tag',input('gamertag',60))]),
-       ...(id==='LMU'?[label('Which class are you looking for?',{type:3,custom_id:'class',options:[{label:'Hypercar',value:'Hypercar'},{label:'GT3',value:'GT3'}],min_values:1,max_values:1,required:true})]:[]),
-       label('Country',{type:3,custom_id:'country',options:COUNTRY_OPTIONS,min_values:1,max_values:1}),
-       label('Other country (only if you chose Other)',input('other',80,false))
-     ]);
-   }
+   const intake=await seatIntakeInteraction(i,s,defer);if(intake)return intake;
    if(kind==='f7r-seat-form'&&i.type===5)return defer(async()=>{
      const config=(await seatSettings(s))?.config;if(!config?.enabled)throw Error('The seat-request desk is currently closed.');
      const member=await s.member(user.id),profile={...seatProfile(id,values(i)),original_nickname:member.nick||null};
