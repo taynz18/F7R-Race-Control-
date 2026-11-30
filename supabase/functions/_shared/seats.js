@@ -39,9 +39,10 @@ export async function seatUpdate(s,t,changes){const rows=await s.db('f7r_seat_re
 export function validateSeatSettings(c){
  if(!c||!idOK(c.desk_channel_id)||!idOK(c.category_id))throw Error('Choose the public desk channel and private ticket category.');
  const list=(v,required=false,max=25)=>{if(!Array.isArray(v)||v.length>max||required&&!v.length||v.some(id=>!idOK(id)))throw Error('Choose valid Discord roles (up to 25).');return [...new Set(v)];};
+ const additional_desk_channel_ids=c.additional_desk_channel_ids||[];if(!Array.isArray(additional_desk_channel_ids)||additional_desk_channel_ids.length>2||additional_desk_channel_ids.some(id=>!idOK(id)||id===c.desk_channel_id)||new Set(additional_desk_channel_ids).size!==additional_desk_channel_ids.length)throw Error('Choose up to two different additional desk channels.');
  const staff_roles=list(c.staff_roles,true),series={};
  for(const name of Object.keys(SERIES)){const v=c.series?.[name]||{};series[name]={assignable_roles:list(v.assignable_roles||[],false,100),remove_roles:list(v.remove_roles||[])};if([...series[name].assignable_roles,...series[name].remove_roles].some(id=>staff_roles.includes(id))||series[name].remove_roles.some(id=>series[name].assignable_roles.includes(id)))throw Error('Staff, seat and waiting roles must be separate.');}
- return {desk_channel_id:c.desk_channel_id,category_id:c.category_id,staff_roles,series,enabled:c.enabled===true};
+ return {desk_channel_id:c.desk_channel_id,additional_desk_channel_ids,category_id:c.category_id,staff_roles,series,enabled:c.enabled===true};
 }
 export async function safeSeatRoles(s,ids){const [roles,bot]=await Promise.all([s.discord('/guilds/'+s.guild+'/roles'),s.member(APP_ID)]);const top=Math.max(0,...roles.filter(r=>bot.roles.includes(r.id)).map(r=>r.position)),permissions=roles.filter(r=>r.id===s.guild||bot.roles.includes(r.id)).reduce((v,r)=>v|BigInt(r.permissions||0),0n);if(ids.length&&!(permissions&8n)&&!(permissions&268435456n))throw Error('The bot needs Manage Roles.');for(const id of ids){const r=roles.find(r=>r.id===id);if(!r||id===s.guild||r.managed||r.position>=top||(BigInt(r.permissions||0)&(8n|16n|32n|268435456n|134217728n|4n|2n|8192n|536870912n|1099511627776n)))throw Error('Only ordinary seat roles below the bot may be assigned or removed.');}return roles;}
 export async function seatStaff(s,t,user){const settings=await seatSettings(s),member=await s.member(user);if(user===t.driver_id||!settings?.config.staff_roles.some(id=>member.roles.includes(id)))throw Error('Only configured seat-request staff can manage another driver’s request.');return settings.config;}
@@ -89,9 +90,16 @@ export async function deleteSeat(s,t,actor,reason){
 
 export async function publishSeatDesk(s,settings){
  const config=settings.config;if(!config.enabled)throw Error('Enable and save the desk first.');
- const payload={embeds:[{title:'F7R · Full-time seat requests',description:'Looking for a permanent seat? Choose your series to join its waiting list.\n\n**All series:** supply your Discord name, gamertag, real name, race number and country. Type a country name or code to find it.\n**F1 / ACC nicknames:** gamertag + country flag.\n**LMU nicknames:** real name + country flag; choose Hypercar or GT3 after the form.\n\nYou will see and confirm your proposed server nickname before your private ticket opens. The nickname applies across this server. Staff will contact you in your ticket when a seat is available.',color:0x27c9ad}],components:[{type:1,components:Object.keys(SERIES).map(name=>({type:2,style:2,label:name,custom_id:'f7r-seat-apply:'+name,emoji:{name:name==='F1'?'🔴':name==='ACC'?'🟢':'🩷'}}))}],allowed_mentions:{parse:[]}};
- let post;if(config.message_id){try{post=await s.discord('/channels/'+config.desk_channel_id+'/messages/'+config.message_id,'PATCH',payload);}catch(e){if(e.status!==404)throw e;}}
- if(!post)post=await s.discord('/channels/'+config.desk_channel_id+'/messages','POST',{...payload,nonce:config.desk_channel_id+'seats',enforce_nonce:true});
- const rows=await s.db('f7r_seat_settings?guild_id=eq.'+s.guild+'&revision=eq.'+settings.revision,'PATCH',{config:{...config,message_id:post.id},revision:settings.revision+1});if(!rows.length)throw Error('Desk posted, but settings changed. Refresh settings before publishing again.');
- return {url:'https://discord.com/channels/'+s.guild+'/'+config.desk_channel_id+'/'+post.id};
+ const payload={embeds:[{title:'F7R · Full-time seats & Driver Profile',description:'Looking for a permanent seat? Choose your series to join its waiting list. Want to update only your nickname? Choose **Driver Profile**.\n\n**Seat requests:** supply your Discord name, gamertag, real name, race number and country. Type a country name or code to find it. **Driver Profile** asks only for gamertag, full name and country, then your series.\n**F1 / ACC nicknames:** gamertag + country flag.\n**LMU nicknames:** real name + country flag; choose Hypercar or GT3 after the form.\n\nYou will see and confirm your proposed server nickname before your private ticket opens. The nickname applies across this server. Staff will contact you in your ticket when a seat is available.',color:0x27c9ad}],components:[{type:1,components:Object.keys(SERIES).map(name=>({type:2,style:2,label:name,custom_id:'f7r-seat-apply:'+name,emoji:{name:name==='F1'?'🔴':name==='ACC'?'🟢':'🩷'}})).concat({type:2,style:2,label:'Driver Profile',custom_id:'f7r-seat-driver-open',emoji:{name:'🪪'}})}],allowed_mentions:{parse:[]}};
+ const channels=[config.desk_channel_id,...(config.additional_desk_channel_ids||[])],messages={...(config.desk_messages||{})};
+ if(config.message_id&&!messages[config.desk_channel_id])messages[config.desk_channel_id]=config.message_id;
+ for(const id of channels){const ch=await s.discord('/channels/'+id);if(ch.guild_id!==s.guild||ch.type!==0)throw Error('Choose text channels in the configured server.');}
+ const urls=[];
+ for(const id of channels){let post;if(messages[id]){try{post=await s.discord('/channels/'+id+'/messages/'+messages[id],'PATCH',payload);}catch(e){if(e.status!==404)throw e;}}
+   if(!post)post=await s.discord('/channels/'+id+'/messages','POST',{...payload,nonce:id+'seats',enforce_nonce:true});
+   messages[id]=post.id;urls.push('https://discord.com/channels/'+s.guild+'/'+id+'/'+post.id);
+ }
+ const desk_messages=Object.fromEntries(channels.map(id=>[id,messages[id]]));
+ const rows=await s.db('f7r_seat_settings?guild_id=eq.'+s.guild+'&revision=eq.'+settings.revision,'PATCH',{config:{...config,desk_messages,message_id:messages[config.desk_channel_id]},revision:settings.revision+1});if(!rows.length)throw Error('Desk posted, but settings changed. Refresh settings before publishing again.');
+ return {url:urls[0],urls};
 }
