@@ -1,3 +1,4 @@
+import {openClassPost} from '../_shared/open-class.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
 import {reminderSettings} from "../_shared/attendance-reminders.js";
 import {sendReserveConfirmation} from "../_shared/reserve-dm.js";
@@ -87,6 +88,7 @@ Deno.serve(async (request) => {
     if (!token || !snowflake(guild)) return reply({error: "Set the bot token and F7R server ID in Supabase."}, 503);
     const discordHeaders = {Authorization: "Bot " + token, "Content-Type": "application/json"};
     const api = "https://discord.com/api/v10";
+    if(input.game==='Open Class')return await openClassPost(input,{guild,token,service:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),base:url,reply});
     if (input.action === 'reminder_stop') {
       if (!snowflake(input.messageId)) return reply({error:'Enter an attendance message link or ID.'},400);
       const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -142,20 +144,21 @@ Deno.serve(async (request) => {
       if (!result.ok) return reply({error:"Could not load the check-in roster."},502);
       const drivers = await result.json();
       let teams = [...new Set(drivers.map(row=>row.team).filter(Boolean))].map(name=>({name}));
-      let f1 = false;
+      let f1 = false,simpleVote=false;
       if (snowflake(input.channelId)) {
         const message = await fetch(api + "/channels/" + input.channelId + "/messages/" + input.messageId, {headers:discordHeaders});
         if (!message.ok) return reply({error:"Could not open that check-in message. Check its link and the bot's Read Message History permission."},502);
         const post = await message.json();
         const postConfig = post.author?.id==="1004676760815796334" ? await readPostConfig(post,guild,service) : null;
         if (!postConfig) return reply({error:"This link is not an F7R team check-in."},400);
-        f1 = isFormula(postConfig.game);
+        f1 = isFormula(postConfig.game);simpleVote=postConfig.simpleVote===true;
         teams = f1 ? (postConfig.game==="F2"?f2Teams:f1Teams).map(([name,logo])=>({name,logo})) : postConfig.fields.map(({name})=>({name}));
       }
       const reminderQuery = new URLSearchParams({select:'status,sent_count,total_count,next_at,interval_hours,last_error',guild_id:'eq.'+guild,message_id:'eq.'+input.messageId});
       const reminderResult = await fetch(url+'/rest/v1/f7r_discord_reminders?'+reminderQuery,{headers:{apikey:service,Authorization:'Bearer '+service}});
       const reminder = reminderResult.ok ? (await reminderResult.json())[0] || null : undefined;
-      return reply({drivers,teams,f1,reminder});
+      if(!input.channelId){const saved=await readPostConfig({id:input.messageId,embeds:[],components:[]},guild,service).catch(()=>null);simpleVote=saved?.simpleVote===true;}
+      return reply({drivers,teams,f1,reminder,simpleVote});
     }
     const guildPath = api + "/guilds/" + guild;
     const [channelResponse, roleResponse] = await Promise.all([
@@ -413,3 +416,5 @@ Deno.serve(async (request) => {
     return reply({error:"Discord attendance service is unavailable."},502);
   }
 });
+
+

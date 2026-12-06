@@ -1,3 +1,4 @@
+import {openClassVote} from '../_shared/open-class.js';
 import {seatInteraction} from '../_shared/seat-interactions.js';
 import {registerAddDriver} from '../_shared/third-driver.js';
 import { refreshDiscordRoster, readPostConfig } from "../_shared/discord-roster.js";
@@ -51,6 +52,7 @@ Deno.serve(async (req) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const config = await readPostConfig(interaction.message,guild,service).catch(()=>null);
   if (!config) return privateReply("The check-in settings could not load. Please try again.");
+  if(config.simpleVote===true){if(!button||!["rsvp","out"].includes(button[1]))return privateReply("Use Participating or Not participating for this attendance.");return openClassVote(interaction,guild,service,checkingOut,task=>EdgeRuntime.waitUntil(task));}
   const isF1 = config.game === "F1";
   const isAcc = config.game?.startsWith("Assetto Corsa") && config.fields.some(field=>field.name.startsWith("GT3 · "));
   const choice = button ? button[1] : picker[1];
@@ -126,3 +128,5 @@ Deno.serve(async (req) => {
   })().catch(()=>console.error("Discord check-in response failed.")));
   return Response.json({type:5,data:{flags:64}});
 });
+
+

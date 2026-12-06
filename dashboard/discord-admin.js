@@ -131,11 +131,12 @@ async function discordAction(action, details = {}) {
       $('attendance-send').hidden = !isPreview;
       $('attendance-queue-add').hidden = !isPreview;
       $('attendance-emoji-save').disabled = !data.emojiAvailable;
-      $('attendance-eligibility').textContent = isPreview ? (data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
+      $('attendance-eligibility').textContent = isPreview ? (data.simpleVote ? 'Open vote. Any server member can choose Participating or Not participating.' : data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
       if (!isPreview) $('attendance-summary').textContent = '';
       const artworkPreview = $('attendance-artwork-preview');
       artworkPreview.hidden = !isPreview || !details.artwork && !details.imageFile;
       artworkPreview.textContent = artworkPreview.hidden ? '' : 'Race artwork: ' + (details.imageFile?.name || details.artwork);
+      $('attendance-teams').hidden=Boolean(data.simpleVote);$('attendance-emoji-save').hidden=Boolean(data.simpleVote);$('attendance-emoji-help').hidden=Boolean(data.simpleVote);
       const teams = $('attendance-teams');
       teams.replaceChildren();
       for (const team of data.teams) {
@@ -233,11 +234,12 @@ async function discordAction(action, details = {}) {
         `Reminders: ${data.reminder.status} · ${data.reminder.sent_count} of ${data.reminder.total_count} sent` +
         (data.reminder.status === 'active' ? ' · Next: ' + new Date(data.reminder.next_at).toLocaleString() : '') +
         (data.reminder.last_error ? ' · ' + data.reminder.last_error : '') : 'No reminder pings scheduled for this attendance.';
-      const groups = [...data.teams, {name: 'Reserves'}, {name: 'Confirmed reserves'}, {name: 'Not participating'}];
+      const groups = data.simpleVote ? [{name:'Participating'},{name:'Not participating'}] : [...data.teams, {name: 'Reserves'}, {name: 'Confirmed reserves'}, {name: 'Not participating'}];
       for (const group of groups) {
         const drivers = data.drivers.filter(row => {
           if (group.name === 'Not participating') return Boolean(row.checked_out_at);
           if (row.checked_out_at) return false;
+          if(data.simpleVote)return group.name==='Participating';
           if (group.name === 'Reserves') return row.placement === 'Reserve' && !row.confirmed_at;
           if (group.name === 'Confirmed reserves') return Boolean(row.confirmed_at);
           return (row.placement === 'Full-time' || row.confirmed_at) && row.team === group.name;
@@ -267,7 +269,7 @@ async function discordAction(action, details = {}) {
           const driverName = document.createElement('span');
           driverName.className = 'attendance-driver-name';
           driverName.textContent = driver?.driver_name || 'Awaiting check-in';
-          const driverColour = driver && !driver.checked_out_at && (driver.placement==='Full-time' || driver.confirmed_at)
+          const driverColour = !data.simpleVote && driver && !driver.checked_out_at && (driver.placement==='Full-time' || driver.confirmed_at)
             ? attendanceColour(driver.team) : null;
           if (driverColour) driverName.style.setProperty('--driver-colour',driverColour);
           item.append(driverName);
@@ -337,12 +339,20 @@ async function discordAction(action, details = {}) {
 $('discord-check').onclick = () => discordAction('options');
 $('attendance-form').oninput = () => {
   const game = $('attendance-game').value;
+  const simpleVote=game==='Open Class';
+  $('attendance-event-field').hidden=!simpleVote;$('attendance-event-name').required=simpleVote;
+  $('attendance-track').hidden=simpleVote;$('attendance-track').disabled=simpleVote;$('attendance-track').required=!simpleVote;$('attendance-track-label').hidden=simpleVote;
+  $('attendance-lineup').hidden=simpleVote;$('attendance-lineup-label').hidden=simpleVote;
+  $('attendance-emoji-setup').hidden=simpleVote;
+  $('attendance-reminder-fields').hidden=simpleVote;
+  $('attendance-role-help').hidden=simpleVote;
+  if(simpleVote)$('attendance-reminders-enabled').checked=false;
   const canOpen = game === 'Le Mans Ultimate' || game === 'Assetto Corsa Competizione';
   $('attendance-open-field').hidden = !canOpen;
   $('attendance-open-entry').disabled = !canOpen;
   if (!canOpen) $('attendance-open-entry').checked = false;
   const openEntry = $('attendance-open-entry').checked;
-  $('attendance-lineup').disabled = openEntry;
+  $('attendance-lineup').disabled = openEntry||simpleVote;
   const useDefault = !openEntry && !$('attendance-lineup').value;
   const f1 = useDefault && $('attendance-game').value === 'F1';
   $('attendance-tier-field').hidden = !f1;
@@ -358,14 +368,14 @@ $('attendance-form').onsubmit = event => {
   event.preventDefault();
   if (!verified || discordBusy) return;
   const startsAt = new Date($('attendance-time').value).getTime();
-  const track = $('attendance-track').value.trim();
+  const track = ($('attendance-game').value==='Open Class'?$('attendance-event-name').value:$('attendance-track').value).trim();
   if (!track || !Number.isFinite(startsAt) || startsAt <= Date.now()) {
     $('discord-status').textContent = 'Enter a track and a race time in the future.';
     return;
   }
   const channel = $('attendance-channel');
   const openEntry = $('attendance-open-entry').checked;
-  const lineupRoleId = openEntry ? '' : $('attendance-lineup').value;
+  const lineupRoleId = openEntry || $('attendance-game').value==='Open Class' ? '' : $('attendance-lineup').value;
   const tier = $('attendance-tier').value;
   const series = $('attendance-series').value;
   const game = $('attendance-game').value;
@@ -565,6 +575,7 @@ function renderSettingsLists() {
 
 async function loadGameSettings() {
   const game = $('attendance-game').value;
+  if(game==='Open Class'){$('settings-editor').hidden=true;$('settings-status').textContent='Open Class is a simple vote with no class or car setup.';$('attendance-form').oninput();return;}
   if (!verified || !game) {
     $('settings-status').textContent = 'Choose a game in the check-in form.';
     return;
@@ -636,3 +647,4 @@ $('settings-save').onclick = async () => {
   } catch (error) { $('settings-status').textContent = error.message; }
   finally { button.disabled = false; }
 };
+

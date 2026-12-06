@@ -1,3 +1,4 @@
+import {refreshOpenClassRoster} from './open-class.js';
 const api = "https://discord.com/api/v10";
 const classEmojiNames = {GT3:["gt3","gt3logo"],Reserve:["reserve"],Hypercar:["hypercar","lmh","hypercarlogo","officialhypercar"],LMGT3:["gt3","lmgt3","gt3logo","lmgt3logo","officiallmgt3"]};
 export function classEmojiFor(emojis, className) {
@@ -158,6 +159,7 @@ export async function readPostConfig(message, guild, service) {
 }
 
 export async function refreshDiscordRoster(interaction, guild, service, config) {
+  if(config.simpleVote===true)return refreshOpenClassRoster(interaction,guild,service);
   const token = Deno.env.get("F7R_DISCORD_BOT_TOKEN");
   if (!token) return false;
   if (config.legacy && !await savePostConfig(guild,postKey(interaction.message),{...config,legacy:false},service)) return false;
@@ -231,4 +233,6 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   }
   return false;
 }
+
+
 

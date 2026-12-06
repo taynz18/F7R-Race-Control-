@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0c111b">
 <title>F7R Race Control · Discord</title><link rel="stylesheet" href="admin.css?v=16"><link rel="icon" type="image/png" sizes="64x64" href="./assets/f7r-favicon.png">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script><script defer src="./dashboard/session.js?v=1"></script><script type="module" src="./dashboard/discord-admin.js?v=remove-seat1"></script><link rel="apple-touch-icon" sizes="180x180" href="./assets/f7r-home-180.png"><link rel="manifest" href="./manifest.webmanifest"></head>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script><script defer src="./dashboard/session.js?v=1"></script><script type="module" src="./dashboard/discord-admin.js?v=open-class1"></script><link rel="apple-touch-icon" sizes="180x180" href="./assets/f7r-home-180.png"><link rel="manifest" href="./manifest.webmanifest"></head>
 <body class="discord-desk"><header><a class="brand" href="./"><img class="brand-logo" src="./assets/f7r-logo.png" alt="F7R"><span>RACE CONTROL</span></a>
 <a class="secondary" href="pace.html">Pace Chart</a><a class="secondary" href="stewards.html">Stewards Room</a><a class="secondary" href="./">Back to Race Control ↗</a><a class="secondary" href="seats.html">Seat Requests</a></header><main>
 <div class="intro"><p class="eyebrow">DISCORD OPERATIONS</p><h1>Race-day attendance.</h1><p class="lede">Plan check-ins, build your lineups and confirm reserve seats.</p></div>
@@ -21,17 +21,18 @@
 <select id="attendance-game" required>
   <button><selectedcontent></selectedcontent></button>
   <option value="">Choose a game</option>
+  <option value="Open Class"><span>Open Class · Participating / Not participating</span></option>
   <option value="F1" data-game="f1"><img class="desk-game-logo" src="./assets/teams/discord-f1.png" alt=""><span>F1</span></option>
   <option value="F2" data-game="f2"><img class="desk-game-logo" src="./assets/teams/f2-2026.png" alt=""><span>F2</span></option>
   <option value="Le Mans Ultimate" data-game="lmu"><span class="desk-game-logo-backplate" aria-hidden="true"><img class="desk-game-logo" src="./assets/teams/discord-lmu.png" alt=""></span><span>Le Mans Ultimate</span></option>
   <option value="Assetto Corsa Competizione" data-game="acc"><span class="desk-game-logo-backplate" aria-hidden="true"><img class="desk-game-logo" src="./assets/teams/discord-acc.png" alt=""></span><span>Assetto Corsa Competizione</span></option>
 </select>
-<label for="attendance-track">Track</label>
+<label id="attendance-track-label" for="attendance-track">Track</label><div id="attendance-event-field" hidden><label for="attendance-event-name">Event name</label><input id="attendance-event-name" maxlength="100" placeholder="e.g. Open practice or community race"></div>
 <select id="attendance-track" required><option value="">Choose a game first</option></select>
 <div id="attendance-open-field" hidden>
 <label><input id="attendance-open-entry" type="checkbox" disabled> Open entry · any server member can choose a car</label>
 </div>
-<label for="attendance-lineup">Lineup</label>
+<label id="attendance-lineup-label" for="attendance-lineup">Lineup</label>
 <select id="attendance-lineup"><option value="">Use the standard tier or series role</option></select>
 <label for="attendance-round">Round (optional)</label>
 <input id="attendance-round" maxlength="40" placeholder="e.g. Round 3">
@@ -50,7 +51,7 @@
 <label for="attendance-series">Le Mans Ultimate series</label>
 <select id="attendance-series"><option value="">Choose a series</option><option>WEC</option><option>ELMS</option></select>
 </div>
-<p class="small muted">A team role assigns the car. The full-time role for this tier or series is also required for a seat.</p>
+<p id="attendance-role-help" class="small muted">A team role assigns the car. The full-time role for this tier or series is also required for a seat.</p>
 <label for="attendance-notes">Notes (optional)</label>
 <input id="attendance-notes" maxlength="500" placeholder="e.g. Lobby opens 15 minutes early">
 <label for="attendance-artwork-file">Upload race artwork (optional)</label>
@@ -58,7 +59,7 @@
 <p id="attendance-artwork-help" class="small muted">PNG, JPG, WebP or GIF, up to 2 MB. An uploaded image takes priority over a link.</p>
 <label for="attendance-artwork">Or use a direct HTTPS image link</label>
 <input id="attendance-artwork" type="url" maxlength="1500" placeholder="https://…/race-day.png">
-<fieldset><legend>Attendance reminder pings (optional)</legend>
+<fieldset id="attendance-reminder-fields"><legend>Attendance reminder pings (optional)</legend>
 <label><input id="attendance-reminders-enabled" type="checkbox"> Remind full-time drivers to vote</label>
 <label for="attendance-reminder-hours">Hours between pings</label>
 <input id="attendance-reminder-hours" type="number" min="1" max="720" step="1" value="24" list="reminder-intervals">
@@ -109,3 +110,6 @@
 <button type="button" class="secondary" id="settings-car-add">Add or update car mapping</button><ul id="settings-cars"></ul>
 <button type="button" class="primary" id="settings-save">Save game settings</button>
 </div><p id="settings-status" role="status"></p></details></div><p id="message" role="status"></p></main></body></html>
+
+
+
