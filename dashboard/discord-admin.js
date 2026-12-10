@@ -83,6 +83,7 @@ function filterAttendanceChannels() {
   const matches = attendanceChannels.filter(channel => channelSearchText(channel.name).includes(search));
   setChoices('attendance-channel', matches.map(channel => ({id:channel.id,name:'#' + channel.name})),
     matches.length ? 'Choose a channel' : attendanceChannels.length ? 'No matching channels' : 'Load Discord channels first');
+  setChoices('attendance-second-channel', attendanceChannels.map(channel=>({id:channel.id,name:'#'+channel.name})), 'No second channel');
   $('attendance-channel-count').textContent = attendanceChannels.length
     ? matches.length + ' of ' + attendanceChannels.length + ' channels'
     : 'No channels loaded.';
@@ -131,7 +132,7 @@ async function discordAction(action, details = {}) {
       $('attendance-send').hidden = !isPreview;
       $('attendance-queue-add').hidden = !isPreview;
       $('attendance-emoji-save').disabled = !data.emojiAvailable;
-      $('attendance-eligibility').textContent = isPreview ? (data.simpleVote ? 'Open vote. Any server member can choose Participating or Not participating.' : data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
+      $('attendance-eligibility').textContent = isPreview ? (data.simpleVote ? 'Open vote. Any server member can choose Participating or Not participating.'+(data.linkedChannels>1?' Both channels share one list and one vote per driver.':'') : data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
       if (!isPreview) $('attendance-summary').textContent = '';
       const artworkPreview = $('attendance-artwork-preview');
       artworkPreview.hidden = !isPreview || !details.artwork && !details.imageFile;
@@ -225,7 +226,7 @@ async function discordAction(action, details = {}) {
       $('attendance-drivers').textContent = '';
       $('attendance-preview').hidden = true;
       attendanceDraft = null;
-      status.textContent = data.warning || (data.remindersScheduled ? 'Check-in posted. Reminder pings scheduled.' : 'Check-in posted.');
+      status.textContent = data.warning || (data.linkedChannels>1 ? 'Open Class posted in both channels. Votes and lists are linked.' : data.remindersScheduled ? 'Check-in posted. Reminder pings scheduled.' : 'Check-in posted.');
     } else {
       const roster = $('attendance-drivers');
       roster.replaceChildren();
@@ -340,6 +341,7 @@ $('discord-check').onclick = () => discordAction('options');
 $('attendance-form').oninput = () => {
   const game = $('attendance-game').value;
   const simpleVote=game==='Open Class';
+  $('attendance-second-channel-field').hidden=!simpleVote;$('attendance-second-channel').disabled=!simpleVote;
   $('attendance-event-field').hidden=!simpleVote;$('attendance-event-name').required=simpleVote;
   $('attendance-track').hidden=simpleVote;$('attendance-track').disabled=simpleVote;$('attendance-track').required=!simpleVote;$('attendance-track-label').hidden=simpleVote;
   $('attendance-lineup').hidden=simpleVote;$('attendance-lineup-label').hidden=simpleVote;
@@ -374,6 +376,9 @@ $('attendance-form').onsubmit = event => {
     return;
   }
   const channel = $('attendance-channel');
+  const secondChannel=$('attendance-game').value==='Open Class'?$('attendance-second-channel').value:'';
+  if(secondChannel&&secondChannel===channel.value){$('discord-status').textContent='Choose two different Discord channels, or leave the second channel empty.';return;}
+  const channelIds=secondChannel?[channel.value,secondChannel]:undefined;
   const openEntry = $('attendance-open-entry').checked;
   const lineupRoleId = openEntry || $('attendance-game').value==='Open Class' ? '' : $('attendance-lineup').value;
   const tier = $('attendance-tier').value;
@@ -395,11 +400,12 @@ $('attendance-form').onsubmit = event => {
     return;
   }
   attendanceDraft ??= {
-    game, track, startsAt, notes, artwork, imageFile, round, reminders, channelId: channel.value, tier, series, lineupRoleId, openEntry,
+    game, track, startsAt, notes, artwork, imageFile, round, reminders, channelId: channel.value, channelIds, tier, series, lineupRoleId, openEntry,
     nonce: crypto.randomUUID().replaceAll('-', '').slice(0, 24)
   };
   $('attendance-summary').textContent = [
     game, track, round, new Date(startsAt).toLocaleString(), channel.selectedOptions[0].text,
+    secondChannel?'Linked with '+$('attendance-second-channel').selectedOptions[0].text:'',
     reminders ? `Reminder pings: every ${reminders.intervalHours} hours, up to ${reminders.count}; stops at race time` : 'Reminder pings off',
     openEntry ? 'Open entry' : lineupRoleId ? $('attendance-lineup').selectedOptions[0].text : game === 'F1' ? tier : game === 'Le Mans Ultimate' ? series : '', notes
   ].filter(Boolean).join(' · ');
@@ -407,7 +413,7 @@ $('attendance-form').onsubmit = event => {
   discordAction('preview', attendanceDraft);
 };
 $('attendance-send').onclick = () => {
-  if (verified && attendanceDraft && !discordBusy && window.confirm('Post this check-in to the Discord channel shown in the preview?')) {
+  if (verified && attendanceDraft && !discordBusy && window.confirm(attendanceDraft.channelIds?.length>1?'Post this linked Open Class attendance to both channels shown in the preview?':'Post this check-in to the Discord channel shown in the preview?')) {
     discordAction('post', attendanceDraft);
   }
 };

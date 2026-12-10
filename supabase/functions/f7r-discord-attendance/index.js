@@ -1,4 +1,4 @@
-import {openClassPost} from '../_shared/open-class.js';
+import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
 import {reminderSettings} from "../_shared/attendance-reminders.js";
 import {sendReserveConfirmation} from "../_shared/reserve-dm.js";
@@ -139,25 +139,25 @@ Deno.serve(async (request) => {
     if (input.action === "roster") {
       if (!snowflake(input.messageId)) return reply({error: "Enter a valid Discord message ID."}, 400);
       const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      const query = new URLSearchParams({select:"driver_id,driver_name,placement,team,seat,checked_in_at,checked_out_at,confirmed_at",guild_id:"eq."+guild,message_id:"eq."+input.messageId,order:"driver_name"});
-      const result = await fetch(url + "/rest/v1/f7r_discord_check_ins?" + query, {headers:{apikey:service,Authorization:"Bearer "+service}});
-      if (!result.ok) return reply({error:"Could not load the check-in roster."},502);
-      const drivers = await result.json();
-      let teams = [...new Set(drivers.map(row=>row.team).filter(Boolean))].map(name=>({name}));
-      let f1 = false,simpleVote=false;
+      let rosterConfig=await readPostConfig({id:input.messageId,embeds:[],components:[]},guild,service).catch(()=>null);
+      let teams=[],f1=false,simpleVote=rosterConfig?.simpleVote===true;
       if (snowflake(input.channelId)) {
         const message = await fetch(api + "/channels/" + input.channelId + "/messages/" + input.messageId, {headers:discordHeaders});
         if (!message.ok) return reply({error:"Could not open that check-in message. Check its link and the bot's Read Message History permission."},502);
         const post = await message.json();
         const postConfig = post.author?.id==="1004676760815796334" ? await readPostConfig(post,guild,service) : null;
         if (!postConfig) return reply({error:"This link is not an F7R team check-in."},400);
-        f1 = isFormula(postConfig.game);simpleVote=postConfig.simpleVote===true;
+        f1 = isFormula(postConfig.game);simpleVote=postConfig.simpleVote===true;rosterConfig=postConfig;
         teams = f1 ? (postConfig.game==="F2"?f2Teams:f1Teams).map(([name,logo])=>({name,logo})) : postConfig.fields.map(({name})=>({name}));
       }
+      const query = new URLSearchParams({select:"driver_id,driver_name,placement,team,seat,checked_in_at,checked_out_at,confirmed_at",guild_id:"eq."+guild,message_id:"eq."+openClassRosterKey(rosterConfig,input.messageId),order:"driver_name"});
+      const result = await fetch(url + "/rest/v1/f7r_discord_check_ins?" + query, {headers:{apikey:service,Authorization:"Bearer "+service}});
+      if (!result.ok) return reply({error:"Could not load the check-in roster."},502);
+      const drivers = await result.json();
+      if(!input.channelId&&!simpleVote)teams=[...new Set(drivers.map(row=>row.team).filter(Boolean))].map(name=>({name}));
       const reminderQuery = new URLSearchParams({select:'status,sent_count,total_count,next_at,interval_hours,last_error',guild_id:'eq.'+guild,message_id:'eq.'+input.messageId});
       const reminderResult = await fetch(url+'/rest/v1/f7r_discord_reminders?'+reminderQuery,{headers:{apikey:service,Authorization:'Bearer '+service}});
       const reminder = reminderResult.ok ? (await reminderResult.json())[0] || null : undefined;
-      if(!input.channelId){const saved=await readPostConfig({id:input.messageId,embeds:[],components:[]},guild,service).catch(()=>null);simpleVote=saved?.simpleVote===true;}
       return reply({drivers,teams,f1,reminder,simpleVote});
     }
     const guildPath = api + "/guilds/" + guild;
