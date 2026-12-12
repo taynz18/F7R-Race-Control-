@@ -1,4 +1,5 @@
 import {APP_ID,idOK,button,rowButtons} from './stewards.js';
+import {paceSeries} from './lmu-pace.js';
 import {lapMillis,formatLap,pacePanel,paceTicket,paceUpdate,paceReviewer,paceControls,paceAssessment,paceSummary,findPaceProof,assignPaceTier,ticketURL} from './pace.js';
 const reply=content=>Response.json({type:4,data:{content,flags:64,allowed_mentions:{parse:[]}}});
 const label=(name,component)=>({type:18,label:name.slice(0,45),component});
@@ -10,8 +11,16 @@ export async function paceInteraction(i,s,waitUntil){
  const user=i.member?.user||i.user;if(!idOK(user?.id)||user.bot||i.guild_id!==s.guild)return reply('Use this pace desk in the F7R server.');
  const defer=work=>{waitUntil((async()=>{let body;try{const result=await work();body=typeof result==='string'?{content:result}:result;}catch(e){body={content:e.message||'Pace submission unavailable. Try again.'};console.error('Pace workflow',kind,e.message);}const r=await fetch('https://discord.com/api/v10/webhooks/'+APP_ID+'/'+i.token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowed_mentions:{parse:[]}})});if(!r.ok)console.error('Pace response delivery',r.status);})());return Response.json({type:5,data:{flags:64}});};
  try{
+ if(kind==='f7r-pace-open'&&!expected)return Response.json({type:4,data:{content:'Which game are you submitting qualifying times for?',flags:64,components:rowButtons([button('F1','f7r-pace-open:'+id+':f1',1),button('LMU','f7r-pace-lmu:'+id,3)]),allowed_mentions:{parse:[]}}});
+ if(kind==='f7r-pace-lmu')return defer(async()=>{
+   const panels=await s.db('f7r_pace_panels?guild_id=eq.'+s.guild),profiles=panels.filter(p=>p.config.enabled&&p.config.game==='LMU');
+   const buttons=['GT3','Hypercar'].flatMap(cls=>{const p=profiles.find(p=>p.config.car_class===cls);return p?[button(cls,'f7r-pace-open:'+p.id+':direct',cls==='GT3'?3:4)]:[];});
+   return {content:buttons.length?'Choose the LMU class you want assessed. Submit all three tracks in that class.':'LMU pace submissions are not enabled yet. Please contact a pace admin.',components:buttons.length?rowButtons(buttons):[]};
+ });
  if(kind==='f7r-pace-open')return defer(async()=>{
    const panel=await pacePanel(s,id),config=panel.config,member=await s.member(user.id);
+   if(expected==='f1'&&config.game==='LMU')throw Error('Choose an F1 panel for F1 qualifying times.');
+   if(!['f1','direct'].includes(expected))throw Error('Choose F1 or LMU from the pace desk.');
    if(!config.enabled||config.driver_roles.length&&!config.driver_roles.some(id=>member.roles.includes(id)))throw Error('This pace desk is not available to your driver role.');
    let t=(await s.db('f7r_pace_tickets?guild_id=eq.'+s.guild+'&panel_id=eq.'+panel.id+'&driver_id=eq.'+user.id+'&status=in.(draft,review,assigning)'))[0];
    if(!t){try{t=(await s.db('f7r_pace_tickets','POST',{guild_id:s.guild,panel_id:panel.id,driver_id:user.id,snapshot:{...config,panel_revision:panel.revision,driver_name:member.nick||user.global_name||user.username},entries:{}}))[0];}catch(e){t=(await s.db('f7r_pace_tickets?guild_id=eq.'+s.guild+'&panel_id=eq.'+panel.id+'&driver_id=eq.'+user.id+'&status=in.(draft,review,assigning)'))[0];if(!t)throw e;}}
@@ -20,7 +29,7 @@ export async function paceInteraction(i,s,waitUntil){
      const claimed=await paceUpdate(s,t,{channel_id:'creating'});
      let channel;try{channel=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:'pace-'+t.number,type:0,parent_id:t.snapshot.category_id,topic:'F7R pace submission '+t.id,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:user.id,type:1,allow:'117760',deny:'0'},{id:APP_ID,type:1,allow:'117776',deny:'0'},...t.snapshot.reviewer_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});}catch(e){await paceUpdate(s,claimed,{channel_id:null});throw e;}
      t=await paceUpdate(s,claimed,{channel_id:channel.id});
-     await s.discord('/channels/'+channel.id+'/messages','POST',{content:'<@'+user.id+'> **Pace submission #'+t.number+'**',embeds:[{description:'**Qualifying laps only. Time Trial laps are not accepted.**\n\n'+t.snapshot.instructions+'\n\nRequired tracks:\n'+t.snapshot.tracks.map((x,n)=>(n+1)+'. '+x.name).join('\n')+'\n\nUpload a screenshot, then press **Add / update qualifying time** to choose its track and enter the time. Repeat for every track, then submit for admin review. You can chat here without interrupting submission. Saved progress stays in this ticket.'}],components:paceControls(t),allowed_mentions:{parse:[],users:[user.id]}});
+     await s.discord('/channels/'+channel.id+'/messages','POST',{content:'<@'+user.id+'> **Pace submission #'+t.number+'**'+(t.snapshot.game==='LMU'?' · **'+paceSeries(t.snapshot)+'**':''),embeds:[{description:'**Qualifying laps only. Time Trial laps are not accepted.**\n\n'+t.snapshot.instructions+'\n\nRequired tracks:\n'+t.snapshot.tracks.map((x,n)=>(n+1)+'. '+x.name).join('\n')+'\n\nUpload a screenshot, then press **Add / update qualifying time** to choose its track and enter the time. Repeat for every track, then submit for admin review. You can chat here without interrupting submission. Saved progress stays in this ticket.'}],components:paceControls(t),allowed_mentions:{parse:[],users:[user.id]}});
    }
    if(t.channel_id==='creating')return 'Your private ticket is being created. Wait a moment and press Submit qualifying times again.';
    return {content:'Your private pace ticket is ready. Upload your screenshots there.',components:rowButtons([{type:2,style:5,label:'Open private pace ticket',url:ticketURL(s,t)}])};
@@ -61,3 +70,4 @@ export async function paceInteraction(i,s,waitUntil){
  return reply('Use the latest pace ticket controls.');
  }catch(e){return reply(e.message||'Pace submission unavailable.');}
 }
+

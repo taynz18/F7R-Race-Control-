@@ -1,4 +1,5 @@
 import {APP_ID,idOK,uuidOK,groupReference,button,rowButtons,ensureMessageReading} from './stewards.js';
+import {paceSeries} from './lmu-pace.js';
 export function lapMillis(value){
  const match=/^(\d{1,2}):([0-5]\d)\.(\d{3})$/.exec(String(value).trim());
  if(!match)throw Error('Enter a lap time as m:ss.mmm, for example 1:34.700.');
@@ -7,6 +8,7 @@ export function lapMillis(value){
 }
 export const formatLap=value=>{const ms=Math.round(value);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');};
 export function validatePace(config){
+ const game=config?.game||'F1';if(!['F1','LMU'].includes(game)||game==='LMU'&&!['GT3','Hypercar'].includes(config.car_class))throw Error('Choose F1, LMU GT3 or LMU Hypercar.');
  if(!config||typeof config.name!=='string'||!config.name.trim()||config.name.length>80)throw Error('Enter a panel name, up to 80 characters.');
  if(!Array.isArray(config.tracks)||config.tracks.length<1||config.tracks.length>10)throw Error('Choose 1–10 required tracks.');
  const tracks=config.tracks.map((t,i)=>{if(typeof t.name!=='string'||!t.name.trim()||t.name.length>70)throw Error('Enter each track name.');return {id:'track-'+i,name:t.name.trim(),benchmark_ms:lapMillis(t.benchmark)};});
@@ -18,7 +20,7 @@ export function validatePace(config){
  const reviewer_roles=roleList('reviewer_roles',true),driver_roles=roleList('driver_roles',false),remove_roles=roleList('remove_roles',false);
  if(tiers.some(t=>reviewer_roles.includes(t.role_id))||remove_roles.some(id=>reviewer_roles.includes(id)||tiers.some(t=>t.role_id===id)))throw Error('Tier and trial roles must be separate from reviewer roles.');
  if(!idOK(config.channel_id)||!idOK(config.category_id))throw Error('Choose the submission desk channel and private ticket category.');
- return {name:config.name.trim(),tracks,tiers,reviewer_roles,driver_roles,remove_roles,channel_id:config.channel_id,category_id:config.category_id,instructions:String(config.instructions||'Use qualifying sessions with equal car performance and valid laps. Time Trial laps are not accepted. Screenshots must show the qualifying results, your driver name, track and lap time.').slice(0,1500),enabled:config.enabled===true};
+ return {name:config.name.trim(),...(game==='LMU'?{game,car_class:config.car_class}:{}),tracks,tiers,reviewer_roles,driver_roles,remove_roles,channel_id:config.channel_id,category_id:config.category_id,instructions:String(config.instructions||'Use qualifying sessions with equal car performance and valid laps. Time Trial laps are not accepted. Screenshots must show the qualifying results, your driver name, track and lap time.').slice(0,1500),enabled:config.enabled===true};
 }
 export function paceAssessment(snapshot,entries){
  const results=snapshot.tracks.map(track=>{const entry=entries[track.id];if(!Number.isSafeInteger(entry?.ms)||entry.ms<10000||!entry.proof?.message_id)throw Error('Submit a time and screenshot for every required track.');return {...track,ms:entry.ms,gap:(entry.ms/track.benchmark_ms-1)*100};});
@@ -37,7 +39,7 @@ export function paceControls(t){return ['draft','review','assigning'].includes(t
 export const ticketURL=(s,t)=>'https://discord.com/channels/'+s.guild+'/'+t.channel_id;
 export async function paceSummary(s,t,notify=false){
  const a=paceAssessment(t.snapshot,t.entries),lines=a.tracks.map(track=>`${track.name}: **${formatLap(track.ms)}** · ${track.gap.toFixed(3)}% from benchmark\n[View screenshot](https://discord.com/channels/${s.guild}/${t.channel_id}/${t.entries[track.id].proof.message_id})`);
- const payload={content:notify?t.snapshot.reviewer_roles.map(id=>'<@&'+id+'>').join(' '):'',embeds:[{title:'Pace submission #'+t.number+' · '+t.status,description:'Driver: <@'+t.driver_id+'>\n\n'+lines.join('\n\n')+'\n\n**Average gap: '+a.gap.toFixed(3)+'%**\nSuggested tier: **'+a.tier.name+'**\n'+(t.status==='approved'?'Approved tier: **'+t.decision.tier.name+'**':'An admin must verify every screenshot before assigning a tier.'),color:0x27c9ad}],components:paceControls(t),allowed_mentions:{parse:[],...(notify?{roles:t.snapshot.reviewer_roles}:{})}};
+ const payload={content:notify?t.snapshot.reviewer_roles.map(id=>'<@&'+id+'>').join(' '):'',embeds:[{title:'Pace submission #'+t.number+' · '+t.status,description:'Driver: <@'+t.driver_id+'>\n'+(t.snapshot.game==='LMU'?'Assessment: **'+paceSeries(t.snapshot)+'**\n':'')+'\n'+lines.join('\n\n')+'\n\n**Average gap: '+a.gap.toFixed(3)+'%**\nSuggested tier: **'+a.tier.name+'**\n'+(t.status==='approved'?'Approved tier: **'+t.decision.tier.name+'**':'An admin must verify every screenshot before assigning a tier.'),color:0x27c9ad}],components:paceControls(t),allowed_mentions:{parse:[],...(notify?{roles:t.snapshot.reviewer_roles}:{})}};
  const post=await s.discord('/channels/'+t.channel_id+'/messages'+(t.status==='approved'&&t.decision.summary_message_id?'/'+t.decision.summary_message_id:''),t.status==='approved'&&t.decision.summary_message_id?'PATCH':'POST',{...payload,...(t.status==='approved'?{nonce:t.id.replaceAll('-','').slice(0,20)+'p',enforce_nonce:true}:{})});return {...a,message_id:post?.id};
 }
 export async function validatePaceRoles(s,config){
@@ -66,7 +68,7 @@ export async function finishPaceApproval(s,t){
  let delivery=t.decision.delivery;
  if(!delivery){
    t=await paceUpdate(s,t,{decision:{...t.decision,delivery:'sending'}});
-   delivery=await s.dm(t.driver_id,{content:'Your F7R pace submission #'+t.number+' has been approved.\nAssigned tier: **'+t.decision.tier.name+'**\n'+t.decision.reason+'\n'+ticketURL(s,t)});
+   delivery=await s.dm(t.driver_id,{content:'Your F7R pace submission #'+t.number+' has been approved.\n'+(t.snapshot.game==='LMU'?'Assessment: **'+paceSeries(t.snapshot)+'**\n':'')+'Assigned tier: **'+t.decision.tier.name+'**\n'+t.decision.reason+'\n'+ticketURL(s,t)});
    t=await paceUpdate(s,t,{decision:{...t.decision,delivery}});
  }
  if(delivery!=='sending')t=await paceUpdate(s,t,{decision:{...t.decision,completed_at:new Date().toISOString()}});
@@ -80,3 +82,4 @@ export async function findPaceProof(s,t,driver,trackId){
  if(batch.length<100)break;before=batch.at(-1).id;seen+=batch.length;
  }throw Error('Upload a screenshot for this track in the private ticket, then press Add / update qualifying time again. One different screenshot is required per track.');
 }
+
