@@ -10,6 +10,11 @@ export async function handleSeats(request,env=Deno.env.get.bind(Deno.env)){
    const auth=await fetch(env('SUPABASE_URL')+'/auth/v1/user',{headers:{Authorization:'Bearer '+bearer,apikey:env('SUPABASE_ANON_KEY')}});if(!auth.ok)return reply({error:'Sign in again.'},401);
    const user=await auth.json(),s=createService(env);if(user.is_anonymous||!(await s.db('flag_admins?user_id=eq.'+user.id+'&select=user_id')).length)return reply({error:'Only approved Race Control admins can view seat requests.'},403);
    const input=await request.json(),settings=await seatSettings(s);
+   if(input.action==='profiles'){
+     const offset=input.offset??0;if(!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid profile page.');
+     const profiles=await s.db('f7r_driver_profiles?guild_id=eq.'+s.guild+'&select=driver_id,full_name,gamertag,country,country_code,flag,series,nickname,updated_at&order=driver_id.asc&limit=500&offset='+offset);
+     return reply({profiles});
+   }
    if(input.action==='load'){
      const [roles,channels,requests,bot]=await Promise.all([s.discord('/guilds/'+s.guild+'/roles'),s.discord('/guilds/'+s.guild+'/channels'),s.db('f7r_seat_requests?guild_id=eq.'+s.guild+'&order=created_at.asc&limit=1000'),s.member(APP_ID)]);
      const top=Math.max(0,...roles.filter(r=>bot.roles.includes(r.id)).map(r=>r.position));

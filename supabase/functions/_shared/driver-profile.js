@@ -38,6 +38,7 @@ export async function driverProfileInteraction(i,s,defer){
    if(kind!=='f7r-seat-driver-confirm'||!SERIES[p.series]||!p.country)throw Error('Complete your Driver Profile and check the nickname preview first.');
    const profile=seatProfile(p.series,{online:p.full_name,gamertag:p.gamertag,country:p.country,class:'GT3'}),member=await s.member(user.id);
    if(member.nick!==profile.nickname)await s.discord('/guilds/'+s.guild+'/members/'+user.id,'PATCH',{nick:profile.nickname});
+   try{await s.db('rpc/f7r_save_driver_profile','POST',{p_guild:s.guild,p_driver:user.id,p_full_name:p.full_name,p_gamertag:p.gamertag,p_country:profile.country,p_country_code:profile.country_code,p_flag:profile.flag,p_series:p.series,p_nickname:profile.nickname});}catch(e){console.error('Driver profile storage failed',e.message);}
    return {content:'Your server nickname is now **'+profile.nickname+'**.',embeds:[],components:[]};
  });
 }
