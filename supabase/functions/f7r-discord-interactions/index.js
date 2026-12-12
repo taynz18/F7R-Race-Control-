@@ -1,4 +1,5 @@
 import {openClassVote} from '../_shared/open-class.js';
+import {tierRestriction,fullTimeEligible} from '../_shared/attendance-tiers.js';
 import {seatInteraction} from '../_shared/seat-interactions.js';
 import {registerAddDriver} from '../_shared/third-driver.js';
 import { refreshDiscordRoster, readPostConfig } from "../_shared/discord-roster.js";
@@ -64,7 +65,9 @@ Deno.serve(async (req) => {
   const openEntry = config.openEntry === true;
   const matches = mapped.map((field,index)=>({field,index})).filter(({field})=>
     (!raceClass || field.name.startsWith(raceClass+" · ")) && (openEntry || [...field.value.matchAll(/<@&(\d{17,20})>/g)].some(([,id])=>member.roles.includes(id))));
-  const eligible = openEntry || !config.fullTimeId || member.roles.includes(config.fullTimeId);
+  const eligible = fullTimeEligible(config,member.roles,raceClass);
+  const blocked=checkingOut?null:tierRestriction(config,member.roles,raceClass);
+  if(blocked)return privateReply(blocked);
   let team = matches.length === 1 ? matches[0].field.name : null;
   if (picker) {
     const selection = interaction.data.components?.filter(row=>/^car(?:-\d+)?$/.test(row.component?.custom_id ?? "")).flatMap(row=>row.component.values ?? []);
@@ -98,7 +101,7 @@ Deno.serve(async (req) => {
         body:JSON.stringify({
           p_guild:guild,p_message:interaction.message.id,p_driver:member.user.id,
           p_name:member.nick || member.user.global_name || member.user.username,p_team:team || raceClass || null,
-          p_full_time:checkingOut ? !openEntry && Boolean(config.fullTimeId) && eligible : placement==="Full-time",p_f1:["F1","F2"].includes(config.game) || Boolean(config.twoSeats),
+          p_full_time:checkingOut ? !openEntry && Boolean(config.fullTimeId||config.fullTimeByClass) && eligible : placement==="Full-time",p_f1:["F1","F2"].includes(config.game) || Boolean(config.twoSeats),
           p_out:Boolean(checkingOut)
         })
       });

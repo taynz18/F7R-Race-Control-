@@ -1,9 +1,9 @@
 // WEC uses a different role for each manufacturer and class, even where brands overlap.
-export function wecRoleTeams(roles, cars=[], savedEmojis={}, emojis=[]) {
+export function wecRoleTeams(roles, cars=[], savedEmojis={}, emojis=[], includeLmu=false) {
  const normalize=value=>String(value||'').normalize('NFKC').replace(/\p{Cf}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const brands=['Alpine','Ferrari','Aston Martin','Cadillac','Toyota','Genesis','Porsche','Peugeot','BMW','Mercedes','Lexus','McLaren','Ford','Chevrolet','Lamborghini'];
  const rows=new Map();
- for(const role of roles){const match=/^(.+?) (hypercar|lmgt3|gt3) wec$/.exec(normalize(role.name));if(!match)continue;
+ for(const role of roles){const match=(includeLmu?/^(.+?) (hypercar|lmgt3|gt3) (?:wec|lmu)$/:/^(.+?) (hypercar|lmgt3|gt3) wec$/).exec(normalize(role.name));if(!match)continue;
  const manufacturer=match[1]==='corvette'?'Chevrolet':brands.find(b=>normalize(b)===match[1]);if(!manufacturer)continue;
  const className=match[2]==='hypercar'?'Hypercar':'LMGT3',name=className+' · '+manufacturer;
  if(!rows.has(name))rows.set(name,{name,manufacturer,ids:[]});rows.get(name).ids.push(role.id);

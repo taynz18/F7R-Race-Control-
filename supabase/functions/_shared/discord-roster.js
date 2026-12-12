@@ -1,4 +1,5 @@
 import {refreshOpenClassRoster} from './open-class.js';
+import {TIER_POLICY_KEY} from './attendance-tiers.js';
 const api = "https://discord.com/api/v10";
 const classEmojiNames = {GT3:["gt3","gt3logo"],Reserve:["reserve"],Hypercar:["hypercar","lmh","hypercarlogo","officialhypercar"],LMGT3:["gt3","lmgt3","gt3logo","lmgt3logo","officiallmgt3"]};
 export function classEmojiFor(emojis, className) {
@@ -138,6 +139,7 @@ export async function savePostConfig(guild, key, config, service) {
   return result.ok;
 }
 export async function readPostConfig(message, guild, service) {
+  let legacy;
   const teamEmbed = message.embeds?.find(embed=>embed.title==="Team roles");
   if (teamEmbed) {
     const eligibility = message.embeds.find(embed=>embed.title==="Full-time eligibility");
@@ -146,14 +148,18 @@ export async function readPostConfig(message, guild, service) {
       const emoji = component.emoji;
       return className && emoji?.id ? [[className,"<"+(emoji.animated?"a":"")+":"+emoji.name+":"+emoji.id+">"]] : [];
     }));
-    return {game:teamEmbed.footer?.text,fields:teamEmbed.fields ?? [],classIcons,
+    legacy = {game:teamEmbed.footer?.text,fields:teamEmbed.fields ?? [],classIcons,
       fullTimeId:/^<@&(\d{17,20})>$/.exec(eligibility?.description ?? "")?.[1] ?? null, legacy:true};
   }
-  const query = new URLSearchParams({select:"config",guild_id:"eq."+guild,post_key:"eq."+postKey(message)});
+  const key=postKey(message);
+  const query = new URLSearchParams({select:"post_key,config",guild_id:"eq."+guild,post_key:"in.("+key+","+TIER_POLICY_KEY+")"});
   const result = await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/f7r_discord_post_config?"+query,
     {headers:configHeaders(service),signal:AbortSignal.timeout(1800)});
   if (!result.ok) throw Error("Attendance configuration is unavailable.");
-  const config = (await result.json())[0]?.config ?? null;
+  const rows=await result.json();
+  const config = legacy ?? rows.find(r=>r.post_key===key)?.config ?? rows.find(r=>!r.post_key)?.config ?? null;
+  const tierPolicy=rows.find(r=>r.post_key===TIER_POLICY_KEY)?.config;
+  if(config&&tierPolicy)config.tierPolicy=tierPolicy;
   if (config?.game?.startsWith("Assetto Corsa") && !config.openEntry) config.fields = config.fields.filter(field=>/<@&\d{17,20}>/.test(field.value));
   return config;
 }

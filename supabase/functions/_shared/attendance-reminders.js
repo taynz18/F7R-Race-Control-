@@ -8,10 +8,11 @@ export function reminderSettings(value, startsAt, roleId, now = Date.now()) {
   return {intervalHours, count};
 }
 
-export function reminderPayload(row) {
+export function reminderPayload(row, roleIds=[row.role_id]) {
+  if(!Array.isArray(roleIds)||roleIds.length<1||roleIds.length>2||roleIds.some(id=>!/^\d{17,20}$/.test(id)))throw Error('Invalid attendance reminder roles.');
   return {
-    content: `<@&${row.role_id}>\n**Attendance reminder**\nPlease vote on attendance: check in or choose Not participating.\nhttps://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}\nReminder ${row.sent_count + 1} of ${row.total_count}`,
-    allowed_mentions: {parse: [], roles: [row.role_id]},
+    content: roleIds.map(id=>`<@&${id}>`).join(' ')+`\n**Attendance reminder**\nPlease vote on attendance: check in or choose Not participating.\nhttps://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}\nReminder ${row.sent_count + 1} of ${row.total_count}`,
+    allowed_mentions: {parse: [], roles: roleIds},
     nonce: `${BigInt(row.message_id).toString(36)}r${row.sent_count + 1}`, enforce_nonce: true
   };
 }
@@ -28,9 +29,12 @@ export async function deliverReminder(row, {fetch: send = fetch, token, now = Da
   if (!original.ok) return {status: 'active', error: 'Could not check attendance message.', retrySeconds: 300};
   const post = await original.json();
   if (post.author?.id !== '1004676760815796334') return {status: 'cancelled', error: 'Not an F7R attendance message.'};
+  const roleLine=/^\*\*Full-time drivers:\*\* ([^\n]+)$/m.exec(post.content||'')?.[1]||'';
+  const mentioned=[...new Set([...roleLine.matchAll(/<@&(\d{17,20})>/g)].map(m=>m[1]))];
+  const roleIds=mentioned.length<=2&&mentioned.includes(row.role_id)?mentioned:[row.role_id];
   if (Date.parse(row.starts_at) <= Date.now()) return {status: 'completed'};
   let result;
-  try { result = await send(endpoint, {method: 'POST', headers, body: JSON.stringify(reminderPayload(row))}); }
+  try { result = await send(endpoint, {method: 'POST', headers, body: JSON.stringify(reminderPayload(row,roleIds))}); }
   catch { return {status: 'paused', error: 'Delivery uncertain. Check Discord before starting another schedule.'}; }
   if (result.ok) return {status: 'sent'};
   if (result.status === 429) {
@@ -39,3 +43,4 @@ export async function deliverReminder(row, {fetch: send = fetch, token, now = Da
   }
   return {status: 'paused', error: 'Discord could not accept the reminder. Check bot permissions before restarting.'};
 }
+

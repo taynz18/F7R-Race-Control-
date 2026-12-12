@@ -1,4 +1,5 @@
 import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
+import {buildTierPolicy,lmuTierRoles,tierRestriction,targetTier,TIER_POLICY_KEY} from '../_shared/attendance-tiers.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
 import {reminderSettings} from "../_shared/attendance-reminders.js";
 import {sendReserveConfirmation} from "../_shared/reserve-dm.js";
@@ -106,6 +107,12 @@ Deno.serve(async (request) => {
       const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       const postConfig = post.author?.id==="1004676760815796334" ? await readPostConfig(post,guild,service) : null;
       if (!postConfig?.fields.some(field=>field.name===input.team)) return reply({error:"Choose a team from this check-in."},400);
+      if(targetTier(postConfig)){
+      const candidate=await fetch(api+'/guilds/'+guild+'/members/'+input.driverId,{headers:discordHeaders});
+      if(!candidate.ok)return reply({error:'Could not verify this driver’s current tier roles.'},502);
+      const candidateRoles=(await candidate.json()).roles||[],candidateClass=/^(Hypercar|LMGT3)(?: · |$)/.exec(input.team)?.[1]||'';
+      const restriction=tierRestriction(postConfig,candidateRoles,candidateClass);if(restriction)return reply({error:restriction},403);
+      }
       const assigned = await fetch(url+"/rest/v1/rpc/f7r_confirm_discord_reserve",{
         method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},
         body:JSON.stringify({p_guild:guild,p_message:post.id,p_driver:input.driverId,p_team:input.team,p_f1:isFormula(postConfig.game) || Boolean(postConfig.twoSeats)})
@@ -168,6 +175,12 @@ Deno.serve(async (request) => {
     if (!channelResponse.ok || !roleResponse.ok) return reply({error:"Could not load the server. Check that the F7R bot is installed."},502);
     const channels = (await channelResponse.json()).filter(c=>c.type===0 || c.type===5).map(({id,name})=>({id,name}));
     const roles = (await roleResponse.json()).filter(r=>r.id!==guild).map(({id,name})=>({id,name}));
+    const tierPolicy=buildTierPolicy(roles);
+    if(input.action==='options'||['preview','post'].includes(input.action)){
+      const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      const savedPolicy=await fetch(url+'/rest/v1/f7r_discord_post_config',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({guild_id:guild,post_key:TIER_POLICY_KEY,config:tierPolicy})});
+      if(!savedPolicy.ok)return reply({error:'Could not save attendance tier eligibility. Try loading Discord roles again.'},502);
+    }
     if (input.action === "options") return reply({channels});
     const {channelId, tier, series, game, track, startsAt, notes, nonce, artwork = "", artworkFile, round = "", lineupRoleId = "", openEntry = false} = input;
     if (!["F1","F2","Le Mans Ultimate","Assetto Corsa","Assetto Corsa Competizione"].includes(game)) return reply({error:"Choose a game first."},400);
@@ -213,6 +226,7 @@ Deno.serve(async (request) => {
       return reply({saved:true});
     }
     const isLmu = game==="Le Mans Ultimate";
+    const isLmuTier=isLmu&&!openEntry&&!lineupRoleId&&['T1','T2'].includes(series);
     const configuredTeams = (tier, eligibilityRole = "") => {
       const scoped = eligibilityRole ? config.cars.filter(row=>row.lineupRoleId===eligibilityRole) : [];
       const gameWide = config.cars.filter(row=>!row.lineupRoleId);
@@ -240,7 +254,7 @@ Deno.serve(async (request) => {
       const label = normalize(name).replace(/ (?:lmu|wec)$/,"").replace(/ (?:hypercar|lmgt3|gt3)$/,"");
       return label==="corvette" || label==="chevrolet corvette" ? "chevrolet" : label;
     };
-    const buildClassTeams = (teams) => isLmu && series!=="ELMS" && !openEntry ? wecRoleTeams(roles,config.cars,savedEmojis,emojis) : isLmu ? Object.entries(lmuClasses).flatMap(([className, manufacturers]) =>
+    const buildClassTeams = (teams) => isLmu && series!=="ELMS" && !openEntry ? wecRoleTeams(roles,config.cars,savedEmojis,emojis,isLmuTier) : isLmu ? Object.entries(lmuClasses).flatMap(([className, manufacturers]) =>
       manufacturers.map(name=>{
         const related = teams.filter(team=>{
           const qualifier = / (hypercar|lmgt3|gt3)$/.exec(normalize(team.name))?.[1];
@@ -315,7 +329,7 @@ Deno.serve(async (request) => {
     }
     if (openEntry !== false && (openEntry !== true || (!isAcc && !isLmu))) return reply({error:"Open entry is available for LMU and ACC."},400);
     const channel = channels.find(c=>c.id===channelId);
-    if (!channel || (!openEntry && !lineupRoleId && game === "Le Mans Ultimate" && !["WEC","ELMS"].includes(series)) || (!lineupRoleId && game === "F1" && !["T1","T2","T3","T4"].includes(tier)) || !["F1","F2","Le Mans Ultimate","Assetto Corsa","Assetto Corsa Competizione"].includes(game) ||
+    if (!channel || (!openEntry && !lineupRoleId && game === "Le Mans Ultimate" && !["WEC","ELMS","T1","T2"].includes(series)) || (!lineupRoleId && game === "F1" && !["T1","T2","T3","T4"].includes(tier)) || !["F1","F2","Le Mans Ultimate","Assetto Corsa","Assetto Corsa Competizione"].includes(game) ||
         typeof track!=="string" || !track.trim() || track.length>100 || typeof notes!=="string" || notes.length>500 ||
         !Number.isSafeInteger(startsAt) || startsAt<=Date.now() || startsAt>8640000000000000 ||
         typeof nonce!=="string" || !/^[a-f0-9]{24}$/.test(nonce)) return reply({error:"Choose a channel, game, track, future race time and an F1 tier where applicable."},400);
@@ -325,9 +339,11 @@ Deno.serve(async (request) => {
     const eligibilityName = compactRole(fullTimeRole);
     const preferred = game === "Le Mans Ultimate" ? roles.filter(role=>compactRole(role.name)===compactRole(series+" Full Time")) : [];
     const customLineup = config.lineups.find(row=>row.roleId===lineupRoleId);
-    const fullTimeRoles = lineupRoleId ? roles.filter(role=>customLineup && role.id===customLineup.roleId) :
+    let fullTimeByClass;
+    if(isLmuTier){try{fullTimeByClass=lmuTierRoles(tierPolicy,Number(series.slice(1)));}catch(e){return reply({error:e.message},400);}}
+    const fullTimeRoles = isLmuTier?roles.filter(role=>Object.values(fullTimeByClass).includes(role.id)):lineupRoleId ? roles.filter(role=>customLineup && role.id===customLineup.roleId) :
       preferred.length ? preferred : roles.filter(role=>compactRole(role.name)===eligibilityName);
-    if (!openEntry && fullTimeRoles.length !== 1) return reply({error:lineupRoleId ? "The saved lineup role is unavailable. Reload attendance settings." : "Expected one Discord role named " + fullTimeRole + "."},400);
+    if (!openEntry && fullTimeRoles.length !== (isLmuTier?2:1)) return reply({error:lineupRoleId ? "The saved lineup role is unavailable. Reload attendance settings." : "Expected one Discord role named " + fullTimeRole + "."},400);
     let reminders;
     try { reminders = reminderSettings(input.reminders,startsAt,openEntry ? null : fullTimeRoles[0]?.id); }
     catch (error) { return reply({error:error.message},400); }
@@ -363,7 +379,7 @@ Deno.serve(async (request) => {
       }
       image = {url:imageUrl.href};
     }
-    if (input.action === "preview") return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles[0].name,openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis});
+    if (input.action === "preview") return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis});
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -376,7 +392,8 @@ Deno.serve(async (request) => {
     const classEmoji = name => classEmojiFor(emojis,name);
     const classIcons = Object.fromEntries(["Hypercar","LMGT3","GT3","Reserve"].map(name=>[name,classEmojiText(classEmoji(name))]));
     const roster = {...rosterEmbed([],lineupFields,isFormula(game),4096,classIcons,openEntry),image};
-    if (!await savePostConfig(guild,nonce,{game,twoSeats:(isAcc || isLmu && series==="WEC") && !openEntry,fields:lineupFields,fullTimeId:openEntry ? null : fullTimeRoles[0]?.id,classIcons,openEntry},service)) {
+    const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
+    if (!await savePostConfig(guild,nonce,{game,twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
       return reply({error:"Could not save the check-in role mappings."},502);
     }
     const checkInButtons = isLmu ? [
@@ -384,11 +401,12 @@ Deno.serve(async (request) => {
       {type:2,style:2,label:"Check in · LMGT3",emoji:classEmoji("LMGT3"),custom_id:"f7r-team-gt3:"+time+":"+nonce}
     ] : [{type:2,style:2,label:isAcc?"Check in · GT3":"Participating",...(isAcc?{emoji:classEmoji("GT3")} : {}),custom_id:"f7r-team-rsvp:"+time+":"+nonce}];
     const mentionRole = openEntry ? null : fullTimeRoles[0].id;
+    const mentionRoles=openEntry?[]:fullTimeRoles.map(r=>r.id);
     const payload = {
-      content:"**F7R race check-in**\n**Race & round:** " + game + " · " + track.trim() + (round.trim() ? " · "+round.trim() : "") + (customLineup ? " · "+customLineup.name : "") +
+      content:"**F7R race check-in**\n**Race & round:** " + game + " · " + track.trim() + (round.trim() ? " · "+round.trim() : "") + (customLineup ? " · "+customLineup.name : isLmuTier?' · Tier '+tierRank:"") +
         "\n**Date and time:** <t:" + time + ":F>" +
-        (openEntry ? "\n**Open entry** · Choose your car and join the race." : "\n**Full-time drivers:** <@&"+mentionRole+">") + (notes.trim() ? "\n"+notes.trim() : ""),
-      allowed_mentions:{parse:[],roles:mentionRole?[mentionRole]:[]}, nonce, enforce_nonce:true,
+        (openEntry ? "\n**Open entry** · Choose your car and join the race." : "\n**Full-time drivers:** "+mentionRoles.map(id=>'<@&'+id+'>').join(' ')) + (notes.trim() ? "\n"+notes.trim() : ""),
+      allowed_mentions:{parse:[],roles:mentionRoles}, nonce, enforce_nonce:true,
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
