@@ -61,6 +61,10 @@ aside [href="./history.html"]{--nav-accent:#6fb4ff}
 aside [href="./race-data.html"]{--nav-accent:#35dbc1}
 aside :is(#flags-tab,[href="./admin.html"]){--nav-accent:#ffda54}
 aside [href="./discord.html"]{--nav-accent:#98a2ff}
+aside [href="./pace.html"]{--nav-accent:#ff9c55}
+aside [href="./seats.html"]{--nav-accent:#62dc8c}
+aside [href="./driver-profiles.html"]{--nav-accent:#53cfff}
+aside [href="./stewards.html"]{--nav-accent:#ee7fe5}
 aside #setup-tab{--nav-accent:#9dbad4}
 aside [href="./grid.html"]{--nav-accent:#71e462}
 aside [href="./tournament.html"]{--nav-accent:#c798ff}
