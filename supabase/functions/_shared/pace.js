@@ -35,7 +35,14 @@ export async function paceReviewer(s,t,user){
  const panel=await pacePanel(s,t.panel_id),member=await s.member(user);
  if(!panel.config.reviewer_roles.some(id=>member.roles.includes(id)))throw Error('Only the configured pace admins can review this ticket.');return panel;
 }
-export function paceControls(t){return ['draft','review','assigning'].includes(t.status)?rowButtons(t.status==='draft'?[button('Add / update qualifying time','f7r-pace-track:'+t.id,1),button('Submit all times for review','f7r-pace-submit:'+t.id,3),button('Cancel submission','f7r-pace-cancel:'+t.id,4)]:t.status==='review'?[button('Review and assign tier','f7r-pace-review:'+t.id,3),button('Request corrections','f7r-pace-return:'+t.id)]:t.status==='assigning'?[button('Retry approved role assignment','f7r-pace-retry:'+t.id,3)]:[]):[];}
+export function paceControls(t){
+ if(t.decision?.ticket_deletion?.stage==='deleted')return [];
+ const remove=button('Delete ticket · staff only','f7r-pace-delete:'+t.id,4);
+ if(t.decision?.ticket_deletion)return rowButtons([remove]);
+ const controls=t.status==='draft'?[button('Add / update qualifying time','f7r-pace-track:'+t.id,1),button('Submit all times for review','f7r-pace-submit:'+t.id,3),button('Cancel submission','f7r-pace-cancel:'+t.id,4)]:t.status==='review'?[button('Review and assign tier','f7r-pace-review:'+t.id,3),button('Request corrections','f7r-pace-return:'+t.id)]:t.status==='assigning'?[button('Retry approved role assignment','f7r-pace-retry:'+t.id,3)]:[];
+ if(t.status!=='assigning')controls.push(remove);
+ return controls.length?rowButtons(controls):[];
+}
 export const ticketURL=(s,t)=>'https://discord.com/channels/'+s.guild+'/'+t.channel_id;
 export async function paceSummary(s,t,notify=false){
  const a=paceAssessment(t.snapshot,t.entries),lines=a.tracks.map(track=>`${track.name}: **${formatLap(track.ms)}** · ${track.gap.toFixed(3)}% from benchmark\n[View screenshot](https://discord.com/channels/${s.guild}/${t.channel_id}/${t.entries[track.id].proof.message_id})`);

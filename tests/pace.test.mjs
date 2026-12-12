@@ -22,13 +22,13 @@ test('role assignment touches only configured tier and trial roles after approva
 test('draft and unverified submissions cannot assign roles',async()=>{await assert.rejects(()=>assignPaceTier({},ticket),/Approve/);});
 
 test('approved pace summaries never contain an empty Discord button row',()=>{
- for(const status of ['approved','cancelled'])assert.deepEqual(paceControls({...ticket,status}),[]);
+ for(const status of ['approved','cancelled']){const controls=paceControls({...ticket,status});assert.equal(controls.length,1);assert.equal(controls[0].components[0].label,'Delete ticket · staff only');}
  for(const status of ['draft','review','assigning'])assert.ok(paceControls({...ticket,status}).every(r=>r.components.length>=1&&r.components.length<=5));
 });
 
 test('a saved approval can finish after a summary failure without changing roles or sending duplicate DMs',async()=>{
  let current={...ticket,status:'approved',revision:8,decision:{tier:snapshot.tiers[0],actor:admin,reason:'Screenshots checked'}},fail=true,sent=0;const originalEntries=structuredClone(current.entries),calls=[];
- const s={guild,db:async(path,method,body)=>{assert.equal(method,'PATCH');assert.ok(path.endsWith('revision=eq.'+current.revision));current={...current,...body};return [current];},discord:async(path,method,body)=>{calls.push({path,method,body});assert.ok(!path.includes('/roles/'),'Recovery must not change approved roles');if(path.endsWith('/messages')){assert.deepEqual(body.components,[]);if(fail)throw Error('Discord rejected summary');return {id:'summary-message'};}return {};},dm:async()=>{sent++;return 'sent';}};
+ const s={guild,db:async(path,method,body)=>{assert.equal(method,'PATCH');assert.ok(path.endsWith('revision=eq.'+current.revision));current={...current,...body};return [current];},discord:async(path,method,body)=>{calls.push({path,method,body});assert.ok(!path.includes('/roles/'),'Recovery must not change approved roles');if(path.endsWith('/messages')){assert.equal(body.components[0].components[0].label,'Delete ticket · staff only');if(fail)throw Error('Discord rejected summary');return {id:'summary-message'};}return {};},dm:async()=>{sent++;return 'sent';}};
  await assert.rejects(()=>assignPaceTier(s,current),/rejected summary/);assert.equal(current.status,'approved');assert.equal(sent,0);
  fail=false;let result=await assignPaceTier(s,current);assert.equal(result.delivery,'sent');assert.equal(current.decision.summary_message_id,'summary-message');assert.ok(current.decision.completed_at);assert.deepEqual(current.entries,originalEntries);
  const before=calls.length;result=await assignPaceTier(s,current);assert.equal(result.delivery,'sent');assert.equal(sent,1);assert.equal(calls.length,before);
@@ -62,3 +62,4 @@ test('driver track save defers safely and snapshots a chat-friendly screenshot s
  const draft={...ticket,status:'draft',entries:{}};const s={guild,db:async(path,method,body)=>{if(method==='PATCH'){updates.push(body);return [{...draft,...body}];}return [draft];},discord:async(path,method)=>path==='/applications/@me'?{flags:1<<19}:method?{id:'posted'}:[{id:'chat',author:{id:driver},content:'Hello'},{id:'image',author:{id:driver},attachments:[{id:'picture',filename:'screenshot.png',content_type:'image/png'}]}]};
  try{const i={type:5,guild_id:guild,channel_id:channel,user:{id:driver},token:'test',data:{custom_id:'f7r-pace-track:'+id+':0',components:[{component:{custom_id:'track',values:['track-0']}},{component:{custom_id:'time',value:'1:01.200'}}]}};const result=await(await paceInteraction(i,s,p=>pending.push(p))).json();assert.equal(result.type,5);await Promise.all(pending);assert.equal(updates[0].entries['track-0'].ms,61200);assert.equal(updates[0].entries['track-0'].proof.message_id,'image');assert.equal(updates[0].revision,1);}finally{globalThis.fetch=original;}
 });
+

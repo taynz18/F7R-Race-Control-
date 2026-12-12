@@ -1,6 +1,7 @@
 import {createService,idOK,groupReference,button,rowButtons} from '../_shared/stewards.js';
 import {validatePace,validatePaceRoles,pacePanel,paceAssessment} from '../_shared/pace.js';
 import {LMU_PACE_PROFILES,paceSeries,paceDeskPayload,setupLmuPace} from '../_shared/lmu-pace.js';
+import {installPaceDeleteControls,reconcilePaceDeletions} from '../_shared/pace-delete.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handlePace(request,env=Deno.env.get.bind(Deno.env)){
  const origin=request.headers.get('origin'),headers={'Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};if(origins.has(origin))headers['Access-Control-Allow-Origin']=origin;
@@ -11,8 +12,10 @@ export async function handlePace(request,env=Deno.env.get.bind(Deno.env)){
  const auth=await fetch(env('SUPABASE_URL')+'/auth/v1/user',{headers:{Authorization:'Bearer '+bearer,apikey:env('SUPABASE_ANON_KEY')}});if(!auth.ok)return reply({error:'Sign in again.'},401);
  const user=await auth.json(),s=createService(env);if(user.is_anonymous||!(await s.db('flag_admins?user_id=eq.'+user.id+'&select=user_id')).length)return reply({error:'Pace control is restricted to approved Race Control admins.'},403);
  const input=await request.json(),action=input.action;
+ if(action==='install_delete_controls')return reply(await installPaceDeleteControls(s));
  if(action==='load'){
    const [panels,channels,roles,tickets]=await Promise.all([s.db('f7r_pace_panels?guild_id=eq.'+s.guild),s.discord('/guilds/'+s.guild+'/channels'),s.discord('/guilds/'+s.guild+'/roles'),s.db('f7r_pace_tickets?guild_id=eq.'+s.guild+'&order=created_at.desc&limit=1000')]);
+   await reconcilePaceDeletions(s,tickets);
    return reply({guild_id:s.guild,panels,lmu_profiles:LMU_PACE_PROFILES,channels:channels.filter(c=>[0,4].includes(c.type)).map(({id,name,type})=>({id,name,type})),roles:roles.filter(r=>r.id!==s.guild&&!r.managed).map(({id,name})=>({id,name})),tickets:tickets.map(t=>({id:t.id,number:t.number,panel_id:t.panel_id,driver_id:t.driver_id,name:t.snapshot.driver_name,status:t.status,channel_id:t.channel_id,created_at:t.created_at,snapshot:t.snapshot,entries:t.entries,decision:t.decision}))});
  }
  if(action==='setup_lmu'){

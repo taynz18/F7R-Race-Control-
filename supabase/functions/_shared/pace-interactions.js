@@ -1,5 +1,6 @@
 import {APP_ID,idOK,button,rowButtons} from './stewards.js';
 import {paceSeries} from './lmu-pace.js';
+import {paceDeleteStaff,deletePaceTicket} from './pace-delete.js';
 import {lapMillis,formatLap,pacePanel,paceTicket,paceUpdate,paceReviewer,paceControls,paceAssessment,paceSummary,findPaceProof,assignPaceTier,ticketURL} from './pace.js';
 const reply=content=>Response.json({type:4,data:{content,flags:64,allowed_mentions:{parse:[]}}});
 const label=(name,component)=>({type:18,label:name.slice(0,45),component});
@@ -35,6 +36,13 @@ export async function paceInteraction(i,s,waitUntil){
    return {content:'Your private pace ticket is ready. Upload your screenshots there.',components:rowButtons([{type:2,style:5,label:'Open private pace ticket',url:ticketURL(s,t)}])};
  });
  const t=await paceTicket(s,id);if(t.channel_id!==i.channel_id)return reply('Use the buttons inside this private pace ticket.');
+ if(kind==='f7r-pace-delete'){
+   await paceDeleteStaff(s,t,user.id);
+   if(i.type!==5)return modal(kind+':'+t.id+':'+t.revision,'Permanently delete pace ticket',[
+     label('Type DELETE (removes messages/screenshots)',{...input('confirm',1,6),placeholder:'Approved times and roles are kept.'})]);
+   return defer(async()=>{if(fields(i).confirm?.trim()!=='DELETE')throw Error('Type DELETE exactly to confirm. Nothing was deleted.');await deletePaceTicket(s,t,user.id,expected);return 'Discord pace ticket deleted. Approved pace results and assigned roles were kept.';});
+ }
+ if(t.decision?.ticket_deletion)return reply('This ticket is being deleted or has been deleted. Pace staff can use Delete ticket again if a retry is needed.');
  if(['f7r-pace-track','f7r-pace-submit','f7r-pace-cancel'].includes(kind)){
    if(t.driver_id!==user.id||t.status!=='draft')return reply('Only this driver can update an open draft. Submitted times need an admin to request corrections.');
    if(kind==='f7r-pace-track'){
@@ -46,7 +54,7 @@ export async function paceInteraction(i,s,waitUntil){
        return 'Track time and screenshot saved. Continue in your private ticket.';
      });
    }
-   if(kind==='f7r-pace-cancel')return defer(async()=>{await paceUpdate(s,t,{status:'cancelled'});await s.discord('/channels/'+t.channel_id+'/permissions/'+user.id,'PUT',{type:1,allow:'66560',deny:'34816'});return 'Submission cancelled. This ticket is retained read-only. You can start a new ticket from the pace desk.';});
+   if(kind==='f7r-pace-cancel')return defer(async()=>{const cancelled=await paceUpdate(s,t,{status:'cancelled'});await s.discord('/channels/'+t.channel_id+'/messages','POST',{content:'Submission cancelled. Pace staff can delete this ticket when no longer needed.',components:paceControls(cancelled),allowed_mentions:{parse:[]}});await s.discord('/channels/'+t.channel_id+'/permissions/'+user.id,'PUT',{type:1,allow:'66560',deny:'34816'});return 'Submission cancelled. This ticket is retained read-only. You can start a new ticket from the pace desk.';});
    return defer(async()=>{paceAssessment(t.snapshot,t.entries);const updated=await paceUpdate(s,t,{status:'review'});await paceSummary(s,updated,true);return 'All times submitted. A pace admin will check your screenshots and approve your tier. You can still talk in your ticket.';});
  }
  await paceReviewer(s,t,user.id);
