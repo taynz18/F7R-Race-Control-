@@ -2,6 +2,7 @@ import {createService,idOK,groupReference,button,rowButtons} from '../_shared/st
 import {validatePace,validatePaceRoles,pacePanel,paceAssessment} from '../_shared/pace.js';
 import {LMU_PACE_PROFILES,paceSeries,paceDeskPayload,setupLmuPace} from '../_shared/lmu-pace.js';
 import {installPaceDeleteControls,reconcilePaceDeletions} from '../_shared/pace-delete.js';
+import {replaceLmuLeMans} from '../_shared/pace-fuji.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handlePace(request,env=Deno.env.get.bind(Deno.env)){
  const origin=request.headers.get('origin'),headers={'Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};if(origins.has(origin))headers['Access-Control-Allow-Origin']=origin;
@@ -12,6 +13,7 @@ export async function handlePace(request,env=Deno.env.get.bind(Deno.env)){
  const auth=await fetch(env('SUPABASE_URL')+'/auth/v1/user',{headers:{Authorization:'Bearer '+bearer,apikey:env('SUPABASE_ANON_KEY')}});if(!auth.ok)return reply({error:'Sign in again.'},401);
  const user=await auth.json(),s=createService(env);if(user.is_anonymous||!(await s.db('flag_admins?user_id=eq.'+user.id+'&select=user_id')).length)return reply({error:'Pace control is restricted to approved Race Control admins.'},403);
  const input=await request.json(),action=input.action;
+ if(action==='replace_lmu_le_mans')return reply(await replaceLmuLeMans(s));
  if(action==='install_delete_controls')return reply(await installPaceDeleteControls(s));
  if(action==='load'){
    const [panels,channels,roles,tickets]=await Promise.all([s.db('f7r_pace_panels?guild_id=eq.'+s.guild),s.discord('/guilds/'+s.guild+'/channels'),s.discord('/guilds/'+s.guild+'/roles'),s.db('f7r_pace_tickets?guild_id=eq.'+s.guild+'&order=created_at.desc&limit=1000')]);
@@ -46,4 +48,3 @@ export async function handlePace(request,env=Deno.env.get.bind(Deno.env)){
  }catch(e){return reply({error:e.message||'Pace control unavailable.'},400);}
 }
 Deno.serve(request=>handlePace(request));
-

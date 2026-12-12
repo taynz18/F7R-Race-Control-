@@ -53,3 +53,4 @@ $('setup-lmu').onclick=()=>run(async()=>{
 
 $('install-delete-controls').onclick=()=>run(async()=>{const r=await api('install_delete_controls');status('Delete controls added to '+r.added+' ticket(s); '+r.already+' already had them; '+r.missing+' unavailable.'+(r.failed.length?' Needs attention: '+r.failed.map(x=>'#'+x.number+': '+x.error).join('; '):''));});
 
+$('replace-lmu-le-mans').onclick=()=>run(async()=>{if(!window.confirm('Replace Le Mans with Fuji for new and open LMU tickets, and notify the drivers? Spa and Bahrain times and approved results are kept.'))return;const r=await api('replace_lmu_le_mans');await load();status('Fuji update: '+r.panels+' panels, '+r.tickets+' tickets updated; '+r.notified+' drivers notified.'+(r.failed.length?' Needs attention: '+JSON.stringify(r.failed):''));});

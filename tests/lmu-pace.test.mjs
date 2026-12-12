@@ -14,7 +14,7 @@ const snapshot=(cls='GT3')=>validatePace({...profile(cls),tiers:[{name:'Tier 1',
 const entries=(s,factor=1)=>Object.fromEntries(s.tracks.map(t=>[t.id,{ms:Math.floor(t.benchmark_ms*factor),proof:{message_id:'proof-'+t.id}}]));
 
 test('LMU qualifying benchmarks exactly match the six screenshots and classes never share a benchmark',()=>{
- assert.deepEqual(snapshot().tracks.map(t=>t.benchmark_ms),[138543,236396,119514]);assert.deepEqual(snapshot('Hypercar').tracks.map(t=>t.benchmark_ms),[120696,204027,105976]);
+ assert.deepEqual(snapshot().tracks.map(t=>t.benchmark_ms),[138543,100933,119514]);assert.deepEqual(snapshot('Hypercar').tracks.map(t=>t.benchmark_ms),[120696,89159,105976]);
  for(const cls of ['GT3','Hypercar']){const s=snapshot(cls);assert.equal(s.game,'LMU');assert.equal(s.car_class,cls);assert.equal(s.tiers.length,2);assert.equal(s.tiers[0].max_gap,cls==='GT3'?1.5:1);assert.equal(s.tiers[1].max_gap,null);}
  assert.throws(()=>snapshot('invalid'));
  assert.throws(()=>validatePace({...profile(),game:'ACC'}),/Choose/);
@@ -87,4 +87,3 @@ test('website shows LMU benchmarks before approvals and separates assessment and
  get('chart-series').value='LMU · Hypercar';c.renderAssessments();assert.match(get('assessment').children[0].text,/LMU Hypercar/);assert.match(get('benchmark-guide').children[1].textContent,/up to 1%/);assert.match(get('queue').children[0].children[0].textContent,/Hypercar driver/);
  get('chart-series').value='F1';c.renderAssessments();assert.equal(get('assessment').children[0].text.startsWith('F1'),true);assert.equal(get('queue').children.length,0);
 });
-
