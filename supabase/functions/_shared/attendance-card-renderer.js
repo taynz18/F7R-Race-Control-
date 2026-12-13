@@ -15,9 +15,9 @@ async function logos(config){
 }
 export function attendancePages(config){
  const pages=[];if(config.track)pages.push({...config,circuitOnly:true});
- const fields=config.fields||[];if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
+ const fields=config.fields||[];if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
  for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true});
- return pages.length?pages:[{...config,hideCircuit:true}];
+ if(!pages.length)pages.push({...config,hideCircuit:true});pages.push({...config,responseOnly:true});return pages;
 }
 export async function renderAttendanceCards(rows,config){
  if(!globalThis.Deno?.version?.deno)return null;
@@ -27,7 +27,7 @@ export async function renderAttendanceCards(rows,config){
  }catch(e){console.error('Attendance card rendering failed',e.message);return null;}
 }
 export function cardEmbeds(rows,config,artworkUrl,count=1){
- return [...(artworkUrl?[{title:'Race artwork',color:0x27c9ad,image:{url:artworkUrl}}]:[]),...Array.from({length:count},(_,i)=>({title:i===0?'Live check-in lineup':config.track&&i===1?'Teams & seats':'Teams · continued',color:0x27c9ad,...(config.track&&i===0?{description:'[Circuit map source · ROY Jules · CC BY 4.0](https://github.com/f1db/f1-circuits-svg)'}:{}),image:{url:'attachment://attendance-cards-'+i+'.png'}})),responseEmbed(rows)];
+ return [...(artworkUrl?[{title:'Race artwork',color:0x27c9ad,image:{url:artworkUrl}}]:[]),...Array.from({length:count>1?count-1:count},(_,i)=>({title:i===0?'Live check-in lineup':config.track&&i===1?'Teams & seats':'Teams · continued',color:0x27c9ad,...(config.track&&i===0?{description:'[Circuit map source · ROY Jules · CC BY 4.0](https://github.com/f1db/f1-circuits-svg)'}:{}),image:{url:'attachment://attendance-cards-'+i+'.png'}})),{...responseEmbed(rows),...(count>1?{image:{url:'attachment://attendance-cards-'+(count-1)+'.png'}}:{})}];
 }
 export async function cardPreview(config){
  const png=await renderAttendanceCards([],config);return png?png.map(p=>'data:image/png;base64,'+binary64(p)):null;

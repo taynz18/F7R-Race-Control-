@@ -209,8 +209,8 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
     }
   }
   const checkIn = button => /^f7r-team-(?:rsvp|hyper|gt3):/.test(button.custom_id ?? "");
-  if ((components ?? originalComponents).some(row=>row.components?.some(button=>checkIn(button) && button.style!==2))) {
-    components = (components ?? originalComponents).map(row=>({...row,components:row.components.map(button=>checkIn(button) ? {...button,style:2} : button)}));
+  if ((components ?? originalComponents).some(row=>row.components?.some(button=>checkIn(button) && button.style!==3))) {
+    components = (components ?? originalComponents).map(row=>({...row,components:row.components.map(button=>checkIn(button) ? {...button,style:3} : button)}));
   }
   const isDecline = button => button.custom_id?.startsWith("f7r-team-out:");
   if ((components ?? originalComponents).some(row=>row.components?.some(button=>isDecline(button) && button.label!=="Not participating"))) {

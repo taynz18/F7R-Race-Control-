@@ -5,6 +5,7 @@ const brands=[
 export function cardBrand(name){const b=brands.find(b=>b[0].test(name));return {colour:b?.[2]||'#8ca7c9',logo:b?.[3]};}
 const lines=(value,max=24)=>{const words=String(value||'Driver').replace(/[\r\n\u0000-\u001f]/g,' ').split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}line+=(line?' ':'')+word;}if(line)out.push(line);return out.flatMap(l=>l.length>max?[l.slice(0,max-1)+'…']:l).slice(0,3);};
 export function teamCardsSvg(rows,config,logos={}){
+ if(config.responseOnly)return reserveSummarySvg(rows);
  if(config.game==='F1'&&config.compactFormula&&!config.circuitOnly)return compactFormulaSvg(rows,config,logos);
  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),mapped=config.fields||[];
  const text=(x,y,value,size=24,fill='#f2f5fc',weight='normal')=>'<text x="'+x+'" y="'+y+'" font-family="Racing Sans One" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+xml(value)+'</text>';
@@ -42,6 +43,12 @@ export function compactFormulaSvg(rows,config,logos={}){
   });y+=h+12;
  }
  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'"><rect width="960" height="'+(y+10)+'" rx="16" fill="#0b1421"/>'+text(24,36,'F1 · TEAMS & SEATS',32)+text(24,63,active.length+' drivers on the grid',20,'#9fb2c8')+parts.join('')+'</svg>';
+}
+export function reserveSummarySvg(rows){
+ const live=rows.filter(r=>!r.checked_out_at),waiting=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
+ const text=(x,y,s,size=28,colour='#f4f7ff')=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+colour+'">'+xml(s)+'</text>';
+ const box=(x,title,count,colour,note)=>'<rect x="'+x+'" y="78" width="444" height="132" rx="12" fill="#142130" stroke="'+colour+'" stroke-opacity=".8"/><path d="M'+(x+4)+' 91V197" stroke="'+colour+'" stroke-width="4"/><path d="M'+(x+330)+' 78H'+(x+444)+'V210H'+(x+240)+'Z" fill="'+colour+'" opacity=".08"/>'+text(x+20,114,title,30)+text(x+20,153,count+' responded',26,colour)+text(x+20,188,note,23,'#aabbd0');
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="282" viewBox="0 0 960 282"><rect width="960" height="282" rx="16" fill="#0b1421"/>'+text(24,44,'RESERVES & ATTENDANCE',32)+box(24,'RESERVE DRIVERS',waiting.length,'#e8bf58',waiting.length?'Available for reserve seats':'Awaiting responses')+box(492,'NOT PARTICIPATING',out.length,'#f15b70',out.length?'Unable to race':'Awaiting responses')+text(24,252,'CHECKED IN: '+live.length,26,'#59e0a1')+text(492,252,'NOT PARTICIPATING: '+out.length,26,'#f15b70')+'</svg>';
 }
 export function responseEmbed(rows){
  const live=rows.filter(r=>!r.checked_out_at),reserve=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),confirmed=live.filter(r=>r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
