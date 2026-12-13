@@ -17,6 +17,10 @@ export function raceDetails(config,message={}){
  const stamp=/\*\*Date and time:\*\* <t:(\d+):/.exec(content)?.[1];
  return {...config,track:config.track||race[1]||'',round:config.round||race.slice(2).join(' · '),startsAt:config.startsAt||(stamp?Number(stamp)*1000:null)};
 }
+export function circuitLineStyle(style){
+ return String(style||'fill:none;stroke:#fff;stroke-width:15').replaceAll('#fff','#c5fff7')
+  .replace(/stroke-width:\s*([\d.]+)/g,(_,width)=>'stroke-width:'+Math.min(Number(width),6));
+}
 export function circuitPanelSvg(config){
  if(!config.track)return {height:0,svg:''};
  const map=circuitForAttendance(config.track);
@@ -25,7 +29,7 @@ export function circuitPanelSvg(config){
  let date='Date shown in Discord';
  if(Number.isFinite(Number(config.startsAt))&&Number(config.startsAt)>0)date=new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(Number(config.startsAt)))+' · London';
  const country=map?.country?.split('-').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ')||'';
- const paths=map?'<svg x="587" y="35" width="320" height="260" viewBox="0 0 500 500">'+(map.shapes||map.paths.map(d=>({d,style:'fill:none;stroke:#c5fff7;stroke-width:15'}))).map(p=>'<path d="'+escape(p.d)+'" style="'+escape(p.style.replaceAll('#fff','#c5fff7'))+'" transform="'+escape(p.transform||'')+'"/>').join('')+'</svg>':text(605,145,'Map not available',25,'#8ea1bb');
+ const paths=map?'<svg x="587" y="35" width="320" height="260" viewBox="0 0 500 500">'+(map.shapes||map.paths.map(d=>({d,style:'fill:none;stroke:#c5fff7;stroke-width:15'}))).map(p=>'<path d="'+escape(p.d)+'" style="'+escape(circuitLineStyle(p.style))+'" transform="'+escape(p.transform||'')+'"/>').join('')+'</svg>':text(605,145,'Map not available',25,'#8ea1bb');
  return {height:330,svg:'<rect x="28" y="20" width="904" height="292" rx="18" fill="#182735" stroke="#2dd4bf" stroke-opacity=".55"/>'+text(52,55,'CIRCUIT BRIEFING',20,'#50dfc7')+text(52,96,shorten(config.track,37),30)+text(52,129,shorten(country||config.game,43),20,'#9aafc8')+text(52,173,shorten([config.game,config.lineup||config.round].filter(Boolean).join(' · '),43),22)+text(52,215,date,21)+text(52,251,'Check-in closes at race start',20,'#9aafc8')+text(52,289,map?'Outline: ROY Jules · CC BY 4.0':'Race details retained · no substitute layout',15,'#9aafc8')+paths};
 }
 

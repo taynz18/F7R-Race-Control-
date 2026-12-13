@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {circuitLineStyle,circuitPanelSvg} from '../supabase/functions/_shared/attendance-circuit.js';
+test('circuit strokes are thin while finer markers and filled start lines remain intact',()=>{assert.equal(circuitLineStyle('fill:none;stroke:#fff;stroke-width:20;stroke-linejoin:round'),'fill:none;stroke:#c5fff7;stroke-width:6;stroke-linejoin:round');assert.match(circuitLineStyle('fill:none;stroke:#fff;stroke-width:2'),/stroke-width:2$/);assert.match(circuitLineStyle('fill:#fff;stroke-width:0'),/fill:#c5fff7;stroke-width:0/);const svg=circuitPanelSvg({game:'F1',track:'Suzuka'}).svg;assert.ok(!/stroke-width:(?:15|20)/.test(svg));assert.match(svg,/stroke-width:6/);});
