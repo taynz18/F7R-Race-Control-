@@ -15,7 +15,7 @@ async function logos(config){
 }
 export function attendancePages(config){
  const pages=[];if(config.track)pages.push({...config,circuitOnly:true});
- const fields=config.fields||[];if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
+ const fields=config.fields||[];if(config.wideCards){const size=2*Math.ceil(Math.max(4,Math.ceil(fields.length/6))/2);for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true,compactFormula:true,continued:i>0});if(!fields.length)pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
  for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true,compactFormula:true});
  if(!pages.length)pages.push({...config,hideCircuit:true});pages.push({...config,responseOnly:true});return pages;
 }

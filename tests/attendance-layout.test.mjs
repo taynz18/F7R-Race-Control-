@@ -11,16 +11,17 @@ const header='**F7R race check-in**\n**Race & round:** F1 · Suzuka · Round 1\n
 const actions=[{type:1,components:[{type:2,style:3,label:'Participating',custom_id:'f7r-team-rsvp:1893456000:'+nonce},{type:2,style:4,label:'Not participating',custom_id:'f7r-team-out:1893456000:'+nonce}]}];
 const fields=Array.from({length:25},(_,i)=>({name:'Car '+i,value:'role'}));
 const rows=[{driver_name:'Waiting',placement:'Reserve',checked_in_at:'2026-12-13T18:00:00Z'},{driver_name:'Confirmed',placement:'Reserve',confirmed_at:'2026-12-13',team:'Mercedes'},{driver_name:'Out',checked_out_at:'2026-12-13T18:00:00Z'}];
-test('F1, ACC and LMU use one wider container, full-width images and unchanged voting IDs',()=>{
+test('F1, ACC and LMU keep all cars in one wide panel between separate track and reserve panels',()=>{
  for(const game of ['F1','Assetto Corsa Competizione','Le Mans Ultimate']){
-  const config={game,track:'Suzuka',fields:game==='F1'?fields.slice(0,11):fields};
+  const config={game,wideCards:true,track:'Suzuka',fields:game==='F1'?fields.slice(0,11):fields};
   const count=attendancePages(config).length,body=attendanceLayout({header,rows,config,imageCount:count,actions});
-  assert.equal(body.flags,ATTENDANCE_V2);assert.equal(body.components.length,1);assert.equal(body.components[0].type,17);
+  assert.equal(body.flags,ATTENDANCE_V2);assert.equal(body.components.length,3);assert.equal(body.components[0].type,17);
   assert.equal('content' in body,false);assert.equal('embeds' in body,false);
-  assert.deepEqual(messageActionRows(body),actions);assert.deepEqual(body.components[0].components.at(-1),actions[0]);
+  assert.deepEqual(messageActionRows(body),actions);assert.deepEqual(body.components.at(-1).components.at(-1),actions[0]);
   assert.ok(messageComponents(body.components).length<=40);
   const images=messageComponents(body.components).filter(c=>c.type===12);assert.equal(images.length,count);assert.ok(images.every(c=>c.items.length===1));
-  if(game==='F1')assert.equal(count,3);
+  if(game==='F1')assert.equal(count,5);
+  assert.equal(body.components[1].components.length,count-2);assert.ok(body.components[1].components.every(c=>c.type===12));
   const names=messageComponents(body.components).filter(c=>c.type===10).map(c=>c.content).join('\n');
   for(const name of ['Waiting','Confirmed','Out'])assert.ok(names.includes(name));assert.match(names,/<t:\d+:f>/);
  }

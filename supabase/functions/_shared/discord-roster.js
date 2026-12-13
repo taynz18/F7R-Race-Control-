@@ -171,6 +171,7 @@ export async function readPostConfig(message, guild, service) {
 export async function refreshDiscordRoster(interaction, guild, service, config) {
   if(config.simpleVote===true)return refreshOpenClassRoster(interaction,guild,service,fetch,config);
   config=raceDetails(config,interaction.message);
+  if(interaction.message.flags&ATTENDANCE_V2)config={...config,wideCards:true};
   const token = Deno.env.get("F7R_DISCORD_BOT_TOKEN");
   if (!token) return false;
   if (config.legacy && !await savePostConfig(guild,postKey(interaction.message),{...config,legacy:false},service)) return false;

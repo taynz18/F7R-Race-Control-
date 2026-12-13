@@ -381,7 +381,7 @@ Deno.serve(async (request) => {
       }
       image = {url:imageUrl.href};
     }
-    if (input.action === "preview") {const cardPages=await cardPreview({game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
+    if (input.action === "preview") {const cardPages=await cardPreview({wideCards:true,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -412,7 +412,7 @@ Deno.serve(async (request) => {
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
-    const png=await renderAttendanceCards([],{game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
+    const png=await renderAttendanceCards([],{wideCards:true,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
     const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim()},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
     payload={...layout,allowed_mentions:payload.allowed_mentions,nonce,enforce_nonce:true};
     let body = JSON.stringify(payload);
