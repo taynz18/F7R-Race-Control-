@@ -1,3 +1,4 @@
+import {attendanceHeader} from './discord-message.js';
 import maps from './attendance-circuit-data.js';
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const aliases={
@@ -13,7 +14,7 @@ export function circuitForAttendance(name){
  return maps[match?.[1]]||null;
 }
 export function raceDetails(config,message={}){
- const content=message.content||'',race=/\*\*Race & round:\*\* ([^\n]+)/.exec(content)?.[1]?.split(' · ')||[];
+ const content=attendanceHeader(message),race=/\*\*Race & round:\*\* ([^\n]+)/.exec(content)?.[1]?.split(' · ')||[];
  const stamp=/\*\*Date and time:\*\* <t:(\d+):/.exec(content)?.[1];
  return {...config,track:config.track||race[1]||'',round:config.round||race.slice(2).join(' · '),startsAt:config.startsAt||(stamp?Number(stamp)*1000:null)};
 }
@@ -32,4 +33,3 @@ export function circuitPanelSvg(config){
  const paths=map?'<svg x="587" y="35" width="320" height="260" viewBox="0 0 500 500">'+(map.shapes||map.paths.map(d=>({d,style:'fill:none;stroke:#c5fff7;stroke-width:15'}))).map(p=>'<path d="'+escape(p.d)+'" style="'+escape(circuitLineStyle(p.style))+'" transform="'+escape(p.transform||'')+'"/>').join('')+'</svg>':text(605,145,'Map not available',25,'#8ea1bb');
  return {height:330,svg:'<defs><pattern id="circuit-texture" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V14" stroke="#b1d5e8" stroke-width="1" opacity=".07"/></pattern></defs><rect x="28" y="20" width="904" height="292" rx="18" fill="#182735" stroke="#2dd4bf" stroke-opacity=".55"/><rect x="28" y="20" width="904" height="292" rx="18" fill="url(#circuit-texture)"/>'+text(52,55,'CIRCUIT BRIEFING',20,'#50dfc7')+text(52,96,shorten(config.track,37),30)+text(52,129,shorten(country||config.game,43),20,'#9aafc8')+text(52,173,shorten([config.game,config.lineup||config.round].filter(Boolean).join(' · '),43),22)+text(52,215,date,21)+text(52,251,'Check-in closes at race start',20,'#9aafc8')+text(52,289,map?'Outline: ROY Jules · CC BY 4.0':'Race details retained · no substitute layout',15,'#9aafc8')+paths};
 }
-

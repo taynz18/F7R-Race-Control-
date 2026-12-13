@@ -1,3 +1,4 @@
+import {attendanceHeader} from './discord-message.js';
 export function reminderSettings(value, startsAt, roleId, now = Date.now()) {
   if (!value || value.count === 0) return null;
   const {intervalHours, count} = value;
@@ -29,7 +30,7 @@ export async function deliverReminder(row, {fetch: send = fetch, token, now = Da
   if (!original.ok) return {status: 'active', error: 'Could not check attendance message.', retrySeconds: 300};
   const post = await original.json();
   if (post.author?.id !== '1004676760815796334') return {status: 'cancelled', error: 'Not an F7R attendance message.'};
-  const roleLine=/^\*\*Full-time drivers:\*\* ([^\n]+)$/m.exec(post.content||'')?.[1]||'';
+  const roleLine=/^\*\*Full-time drivers:\*\* ([^\n]+)$/m.exec(attendanceHeader(post))?.[1]||'';
   const mentioned=[...new Set([...roleLine.matchAll(/<@&(\d{17,20})>/g)].map(m=>m[1]))];
   const roleIds=mentioned.length<=2&&mentioned.includes(row.role_id)?mentioned:[row.role_id];
   if (Date.parse(row.starts_at) <= Date.now()) return {status: 'completed'};
@@ -43,4 +44,3 @@ export async function deliverReminder(row, {fetch: send = fetch, token, now = Da
   }
   return {status: 'paused', error: 'Discord could not accept the reminder. Check bot permissions before restarting.'};
 }
-

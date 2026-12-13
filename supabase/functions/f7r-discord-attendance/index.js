@@ -1,4 +1,5 @@
-import {renderAttendanceCards,cardEmbeds,cardPreview,discordCardBody} from '../_shared/attendance-card-renderer.js';
+import {attendanceLayout} from '../_shared/attendance-layout.js';
+import {renderAttendanceCards,cardPreview,discordCardBody} from '../_shared/attendance-card-renderer.js';
 import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
 import {buildTierPolicy,lmuTierRoles,tierRestriction,targetTier,TIER_POLICY_KEY} from '../_shared/attendance-tiers.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
@@ -394,7 +395,7 @@ Deno.serve(async (request) => {
     const classIcons = Object.fromEntries(["Hypercar","LMGT3","GT3","Reserve"].map(name=>[name,classEmojiText(classEmoji(name))]));
     const roster = {...rosterEmbed([],lineupFields,isFormula(game),4096,classIcons,openEntry),image};
     const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
-    if (!await savePostConfig(guild,nonce,{game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
+    if (!await savePostConfig(guild,nonce,{layoutVersion:2,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
       return reply({error:"Could not save the check-in role mappings."},502);
     }
     const checkInButtons = isLmu ? [
@@ -403,7 +404,7 @@ Deno.serve(async (request) => {
     ] : [{type:2,style:3,label:isAcc?"Check in · GT3":"Participating",...(isAcc?{emoji:classEmoji("GT3")} : {}),custom_id:"f7r-team-rsvp:"+time+":"+nonce}];
     const mentionRole = openEntry ? null : fullTimeRoles[0].id;
     const mentionRoles=openEntry?[]:fullTimeRoles.map(r=>r.id);
-    const payload = {
+    let payload = {
       content:"**F7R race check-in**\n**Race & round:** " + game + " · " + track.trim() + (round.trim() ? " · "+round.trim() : "") + (customLineup ? " · "+customLineup.name : isLmuTier?' · Tier '+tierRank:"") +
         "\n**Date and time:** <t:" + time + ":F>" +
         (openEntry ? "\n**Open entry** · Choose your car and join the race." : "\n**Full-time drivers:** "+mentionRoles.map(id=>'<@&'+id+'>').join(' ')) + (notes.trim() ? "\n"+notes.trim() : ""),
@@ -412,7 +413,8 @@ Deno.serve(async (request) => {
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
     const png=await renderAttendanceCards([],{game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
-    if(png)payload.embeds=cardEmbeds([],{game,track:track.trim()},image?.url,png.length);
+    const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim()},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
+    payload={...layout,allowed_mentions:payload.allowed_mentions,nonce,enforce_nonce:true};
     let body = JSON.stringify(payload);
     let headers = discordHeaders;
     if(png){body=discordCardBody(payload,png,[],upload);headers={Authorization:discordHeaders.Authorization};}
@@ -433,4 +435,3 @@ Deno.serve(async (request) => {
     return reply({error:"Discord attendance service is unavailable."},502);
   }
 });
-

@@ -1,3 +1,5 @@
+import {attendanceLayout,ATTENDANCE_V2} from './attendance-layout.js';
+import {messageActionRows,messageComponents,attendanceHeader,messageArtwork} from './discord-message.js';
 import {raceDetails} from './attendance-circuit.js';
 import {renderAttendanceCards,cardEmbeds,discordCardBody} from './attendance-card-renderer.js';
 import {refreshOpenClassRoster} from './open-class.js';
@@ -125,7 +127,7 @@ function configHeaders(service) {
   return {apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"};
 }
 function postKey(message) {
-  for (const row of message.components ?? []) {
+  for (const row of messageActionRows(message)) {
     for (const component of row.components ?? []) {
       const nonce = /^f7r-team-(?:rsvp|out|hyper|gt3):\d{10,13}:([a-f0-9]{24})$/.exec(component.custom_id ?? "")?.[1];
       if (nonce) return nonce;
@@ -145,7 +147,7 @@ export async function readPostConfig(message, guild, service) {
   const teamEmbed = message.embeds?.find(embed=>embed.title==="Team roles");
   if (teamEmbed) {
     const eligibility = message.embeds.find(embed=>embed.title==="Full-time eligibility");
-    const classIcons = Object.fromEntries((message.components ?? []).flatMap(row=>row.components ?? []).flatMap(component=>{
+    const classIcons = Object.fromEntries(messageComponents(message.components).flatMap(component=>{
       const className = component.custom_id?.startsWith("f7r-team-hyper:") ? "Hypercar" : component.custom_id?.startsWith("f7r-team-gt3:") ? "LMGT3" : "";
       const emoji = component.emoji;
       return className && emoji?.id ? [[className,"<"+(emoji.animated?"a":"")+":"+emoji.name+":"+emoji.id+">"]] : [];
@@ -173,7 +175,7 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   if (!token) return false;
   if (config.legacy && !await savePostConfig(guild,postKey(interaction.message),{...config,legacy:false},service)) return false;
   const limit = 4096;
-  const originalComponents = interaction.message.components ?? [];
+  const originalComponents = messageActionRows(interaction.message);
   const classButtons = originalComponents.flatMap(row=>row.components ?? []).filter(buttonClass);
   let components;
   const classIcons = {...config.classIcons};
@@ -227,12 +229,13 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   let rows = await load();
   for (let attempt=0; attempt<3; attempt++) {
     const roster = rosterEmbed(rows,config.fields,["F1","F2"].includes(config.game),limit,classIcons,config.openEntry);
-    const artwork = interaction.message.embeds.find(embed=>embed.title==="Race artwork")?.image?.url ?? interaction.message.embeds.find(embed=>embed.title==="Live check-in lineup" && !embed.image?.url?.includes("attendance-cards"))?.image?.url;
+    const artwork = messageArtwork(interaction.message) ?? (interaction.message.embeds||[]).find(embed=>embed.title==="Race artwork")?.image?.url ?? (interaction.message.embeds||[]).find(embed=>embed.title==="Live check-in lineup" && !embed.image?.url?.includes("attendance-cards"))?.image?.url;
     const attachment = interaction.message.attachments?.find(item=>item.filename.startsWith("race-artwork."));
     if (attachment || artwork) roster.image = {url:attachment ? "attachment://"+attachment.filename : artwork};
     const png=await renderAttendanceCards(rows,config);
-    const payload={embeds:png?cardEmbeds(rows,config,attachment?'attachment://'+attachment.filename:artwork,png.length):[roster],components,allowed_mentions:{parse:[]},
+    let payload={embeds:png?cardEmbeds(rows,config,attachment?'attachment://'+attachment.filename:artwork,png.length):[roster],components,allowed_mentions:{parse:[]},
       ...(config.legacy && typeof interaction.message.content==='string'?{content:interaction.message.content.split('\n').filter(line=>!line.startsWith('**Full-time role:**')).join('\n')}: {})};
+    if(interaction.message.flags&ATTENDANCE_V2)payload={...attendanceLayout({header:attendanceHeader(interaction.message),rows,config,imageCount:png?.length||0,artwork:attachment?'attachment://'+attachment.filename:artwork,actions:components||originalComponents,fallback:roster}),allowed_mentions:{parse:[]}};
     const cardBody=png?discordCardBody(payload,png,(interaction.message.attachments||[]).filter(a=>!a.filename.startsWith('attendance-cards')).map(a=>({id:a.id,filename:a.filename}))):null;
     const updated = await fetch(api+"/channels/"+(interaction.channel_id ?? interaction.channel?.id)+"/messages/"+interaction.message.id,{
       method:"PATCH",headers:{Authorization:"Bot "+token,...(!cardBody?{'Content-Type':'application/json'}:{})},body:cardBody||JSON.stringify(payload)
@@ -244,5 +247,3 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   }
   return false;
 }
-
-
