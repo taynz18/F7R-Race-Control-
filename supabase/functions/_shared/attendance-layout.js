@@ -1,19 +1,18 @@
 import {responseEmbed} from './attendance-cards.js';
 export const ATTENDANCE_V2=32768;
 const text=content=>({type:10,content});
-const gallery=(url,description)=>({type:12,items:[{media:{url},description}]});
+const gallery=url=>({type:12,items:[{media:{url}}]});
 // One image per gallery keeps the panels full width instead of thumbnail tiles.
 export function attendanceLayout({header,rows=[],config={},imageCount=0,artwork,actions=[],fallback}){
  const briefing=[text(header||'**F7R race check-in**')],teams=[],attendance=[];
- if(artwork&&(!imageCount||!config.track))briefing.push(gallery(artwork,'Race artwork'));
+ if(artwork&&(!imageCount||!config.track))briefing.push(gallery(artwork));
  if(imageCount){
   for(let i=0;i<imageCount;i++){
-   const description=i===imageCount-1?'Reserves and attendance':config.track&&i===0?'Circuit briefing':'Teams and seats';
    const group=i===imageCount-1?attendance:config.track&&i===0?briefing:teams;
-   group.push(gallery('attachment://attendance-cards-'+i+'.png',description));
+   group.push(gallery('attachment://attendance-cards-'+i+'.png'));
    if(config.track&&i===0){
     briefing.push(text('-# [Circuit map source · ROY Jules · CC BY 4.0](https://github.com/f1db/f1-circuits-svg)'));
-    if(artwork)briefing.push(gallery(artwork,'Race artwork'));
+    if(artwork)briefing.push(gallery(artwork));
    }
   }
  }else{

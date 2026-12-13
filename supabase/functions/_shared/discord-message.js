@@ -9,5 +9,6 @@ export function attendanceHeader(message={}){
  return message.content||messageComponents(message.components).find(component=>component.type===10&&component.content?.startsWith('**F7R race check-in**'))?.content||'';
 }
 export function messageArtwork(message={}){
- return messageComponents(message.components).filter(component=>component.type===12).flatMap(component=>component.items||[]).find(item=>item.description==='Race artwork')?.media?.url;
+ const items=messageComponents(message.components).filter(component=>component.type===12).flatMap(component=>component.items||[]);
+ return (items.find(item=>item.description==='Race artwork')||items.find(item=>item.media?.url&&!/attendance-cards-\d+\.png(?:[?#]|$)/i.test(item.media.url)))?.media?.url;
 }
