@@ -1,4 +1,4 @@
-import {renderAttendanceCards,cardEmbeds,cardPreview} from '../_shared/attendance-card-renderer.js';
+import {renderAttendanceCards,cardEmbeds,cardPreview,discordCardBody} from '../_shared/attendance-card-renderer.js';
 import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
 import {buildTierPolicy,lmuTierRoles,tierRestriction,targetTier,TIER_POLICY_KEY} from '../_shared/attendance-tiers.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
@@ -380,7 +380,7 @@ Deno.serve(async (request) => {
       }
       image = {url:imageUrl.href};
     }
-    if (input.action === "preview") return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:await cardPreview({game,fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry})});
+    if (input.action === "preview") {const cardPages=await cardPreview({game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -394,7 +394,7 @@ Deno.serve(async (request) => {
     const classIcons = Object.fromEntries(["Hypercar","LMGT3","GT3","Reserve"].map(name=>[name,classEmojiText(classEmoji(name))]));
     const roster = {...rosterEmbed([],lineupFields,isFormula(game),4096,classIcons,openEntry),image};
     const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
-    if (!await savePostConfig(guild,nonce,{game,twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
+    if (!await savePostConfig(guild,nonce,{game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
       return reply({error:"Could not save the check-in role mappings."},502);
     }
     const checkInButtons = isLmu ? [
@@ -411,18 +411,13 @@ Deno.serve(async (request) => {
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
-    const png=await renderAttendanceCards([],{game,fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
-    if(png)payload.embeds=cardEmbeds([],{game},image?.url);
+    const png=await renderAttendanceCards([],{game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
+    if(png)payload.embeds=cardEmbeds([],{game,track:track.trim()},image?.url,png.length);
     let body = JSON.stringify(payload);
     let headers = discordHeaders;
-    if (upload || png) {
-      body = new FormData();
-      payload.attachments=[...(upload?[{id:0,filename:upload.name}]:[]),...(png?[{id:upload?1:0,filename:'attendance-cards.png'}]:[])];
-      body.append("payload_json",JSON.stringify(payload));
-      if(upload)body.append("files[0]",upload.file,upload.name);
-      if(png)body.append('files['+(upload?1:0)+']',new Blob([png],{type:'image/png'}),'attendance-cards.png');
-      headers={Authorization:discordHeaders.Authorization};
-    }
+    if(png){body=discordCardBody(payload,png,[],upload);headers={Authorization:discordHeaders.Authorization};}
+    else if(upload){body=new FormData();payload.attachments=[{id:0,filename:upload.name}];body.append('payload_json',JSON.stringify(payload));body.append('files[0]',upload.file,upload.name);headers={Authorization:discordHeaders.Authorization};}
+
     const message = await fetch(api+"/channels/"+channel.id+"/messages",{method:"POST",headers,body});
     if (!message.ok) return reply({error:message.status===429?"Discord is rate limiting requests. Try again shortly.":"Could not post. Check the bot's View Channel and Send Messages permissions."},502);
     const posted=await message.json();

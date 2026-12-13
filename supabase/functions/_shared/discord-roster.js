@@ -1,3 +1,4 @@
+import {raceDetails} from './attendance-circuit.js';
 import {renderAttendanceCards,cardEmbeds,discordCardBody} from './attendance-card-renderer.js';
 import {refreshOpenClassRoster} from './open-class.js';
 import {TIER_POLICY_KEY} from './attendance-tiers.js';
@@ -167,6 +168,7 @@ export async function readPostConfig(message, guild, service) {
 
 export async function refreshDiscordRoster(interaction, guild, service, config) {
   if(config.simpleVote===true)return refreshOpenClassRoster(interaction,guild,service,fetch,config);
+  config=raceDetails(config,interaction.message);
   const token = Deno.env.get("F7R_DISCORD_BOT_TOKEN");
   if (!token) return false;
   if (config.legacy && !await savePostConfig(guild,postKey(interaction.message),{...config,legacy:false},service)) return false;
@@ -229,7 +231,7 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
     const attachment = interaction.message.attachments?.find(item=>item.filename.startsWith("race-artwork."));
     if (attachment || artwork) roster.image = {url:attachment ? "attachment://"+attachment.filename : artwork};
     const png=await renderAttendanceCards(rows,config);
-    const payload={embeds:png?cardEmbeds(rows,config,attachment?'attachment://'+attachment.filename:artwork):[roster],components,allowed_mentions:{parse:[]},
+    const payload={embeds:png?cardEmbeds(rows,config,attachment?'attachment://'+attachment.filename:artwork,png.length):[roster],components,allowed_mentions:{parse:[]},
       ...(config.legacy && typeof interaction.message.content==='string'?{content:interaction.message.content.split('\n').filter(line=>!line.startsWith('**Full-time role:**')).join('\n')}: {})};
     const cardBody=png?discordCardBody(payload,png,(interaction.message.attachments||[]).filter(a=>!a.filename.startsWith('attendance-cards')).map(a=>({id:a.id,filename:a.filename}))):null;
     const updated = await fetch(api+"/channels/"+(interaction.channel_id ?? interaction.channel?.id)+"/messages/"+interaction.message.id,{

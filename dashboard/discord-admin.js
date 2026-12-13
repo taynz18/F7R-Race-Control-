@@ -141,6 +141,7 @@ async function discordAction(action, details = {}) {
       let cards=document.getElementById('attendance-card-preview');
       if(!cards){cards=document.createElement('img');cards.id='attendance-card-preview';cards.alt='Discord attendance team card preview';cards.style.cssText='display:block;max-width:100%;width:700px;margin:20px 0;border-radius:14px';$('attendance-teams').before(cards);}
       cards.hidden=!isPreview||!data.cardPreview;if(data.cardPreview)cards.src=data.cardPreview;
+      let extras=document.getElementById('attendance-extra-previews');if(!extras){extras=document.createElement('div');extras.id='attendance-extra-previews';$('attendance-teams').before(extras);}extras.replaceChildren();if(isPreview)for(const src of (data.cardPages||[]).slice(1)){const image=document.createElement('img');image.alt='Discord team seats preview';image.style.cssText=cards.style.cssText;image.src=src;extras.append(image);}
       const teams = $('attendance-teams');
       teams.replaceChildren();
       for (const team of data.teams) {
