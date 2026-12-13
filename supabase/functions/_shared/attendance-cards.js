@@ -25,7 +25,7 @@ export function teamCardsSvg(rows,config,logos={}){
    parts.push('</g>');
   });y+=h+20;
  }
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="'+(y+8)+'" viewBox="0 0 960 '+(y+8)+'"><rect width="960" height="'+(y+8)+'" rx="20" fill="#101723"/><rect width="6" height="'+(y+8)+'" rx="3" fill="#2dd4bf"/>'+panel.svg+text(28,48+panel.height,'TEAMS & SEATS',30)+text(28,78+panel.height,config.game+' · '+active.length+' drivers on the grid',20,'#a7b7cd')+parts.join('')+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="'+(y+8)+'" viewBox="0 0 960 '+(y+8)+'"><rect width="6" height="'+(y+8)+'" rx="3" fill="#2dd4bf"/>'+panel.svg+text(28,48+panel.height,'TEAMS & SEATS',30)+text(28,78+panel.height,config.game+' · '+active.length+' drivers on the grid',20,'#a7b7cd')+parts.join('')+'</svg>';
 }
 export function compactFormulaSvg(rows,config,logos={}){
  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),fields=config.fields||[];
@@ -49,14 +49,14 @@ export function compactFormulaSvg(rows,config,logos={}){
   });y+=h+12;
  }
  const series=config.game==='Assetto Corsa Competizione'?'ACC':config.game==='Le Mans Ultimate'?'LMU':config.game;
- return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'"><rect width="960" height="'+(y+10)+'" rx="16" fill="#0b1421"/>'+(config.continued?'':text(24,36,series+' · TEAMS & SEATS',32)+text(24,63,active.length+' drivers on the grid',20,'#9fb2c8'))+parts.join('')+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'">'+(config.continued?'':text(24,36,series+' · TEAMS & SEATS',32)+text(24,63,active.length+' drivers on the grid',20,'#9fb2c8'))+parts.join('')+'</svg>';
 }
 
 export function reserveSummarySvg(rows){
  const live=rows.filter(r=>!r.checked_out_at),waiting=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
  const text=(x,y,s,size=28,colour='#f4f7ff')=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+colour+'">'+xml(s)+'</text>';
  const box=(x,title,count,colour,note)=>'<rect x="'+x+'" y="78" width="444" height="132" rx="12" fill="#142130" stroke="'+colour+'" stroke-opacity=".8"/><path d="M'+(x+4)+' 91V197" stroke="'+colour+'" stroke-width="4"/><path d="M'+(x+330)+' 78H'+(x+444)+'V210H'+(x+240)+'Z" fill="'+colour+'" opacity=".08"/>'+text(x+20,114,title,30)+text(x+20,153,count+' responded',26,colour)+text(x+20,188,note,23,'#aabbd0');
- return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="282" viewBox="0 0 960 282"><rect width="960" height="282" rx="16" fill="#0b1421"/>'+text(24,44,'RESERVES & ATTENDANCE',32)+box(24,'RESERVE DRIVERS',waiting.length,'#e8bf58',waiting.length?'Available for reserve seats':'Awaiting responses')+box(492,'NOT PARTICIPATING',out.length,'#f15b70',out.length?'Unable to race':'Awaiting responses')+text(24,252,'CHECKED IN: '+live.length,26,'#59e0a1')+text(492,252,'NOT PARTICIPATING: '+out.length,26,'#f15b70')+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="282" viewBox="0 0 960 282">'+text(24,44,'RESERVES & ATTENDANCE',32)+box(24,'RESERVE DRIVERS',waiting.length,'#e8bf58',waiting.length?'Available for reserve seats':'Awaiting responses')+box(492,'NOT PARTICIPATING',out.length,'#f15b70',out.length?'Unable to race':'Awaiting responses')+text(24,252,'CHECKED IN: '+live.length,26,'#59e0a1')+text(492,252,'NOT PARTICIPATING: '+out.length,26,'#f15b70')+'</svg>';
 }
 export function responseEmbed(rows){
  const live=rows.filter(r=>!r.checked_out_at),reserve=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),confirmed=live.filter(r=>r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
