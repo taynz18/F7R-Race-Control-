@@ -16,7 +16,7 @@ async function logos(config){
 export function attendancePages(config){
  const pages=[];if(config.track)pages.push({...config,circuitOnly:true});
  const fields=config.fields||[];if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
- for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true});
+ for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true,compactFormula:true});
  if(!pages.length)pages.push({...config,hideCircuit:true});pages.push({...config,responseOnly:true});return pages;
 }
 export async function renderAttendanceCards(rows,config){
