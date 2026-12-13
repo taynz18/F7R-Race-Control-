@@ -1,6 +1,7 @@
 import fontBase64 from './attendance-font.js';
 import {teamCardsSvg,cardBrand,responseEmbed} from './attendance-cards.js';
-let enginePromise;
+let enginePromise,sportFontPromise;
+async function sportFont(){if(!sportFontPromise)sportFontPromise=fetch('https://raw.githubusercontent.com/google/fonts/9d1ce2fc3c335cca32b6db00c19f55d57b0a68fe/ofl/rajdhani/Rajdhani-SemiBold.ttf',{signal:AbortSignal.timeout(6000)}).then(async r=>{if(!r.ok)throw Error('Sport font unavailable');return new Uint8Array(await r.arrayBuffer());}).catch(e=>{sportFontPromise=null;throw e;});return sportFontPromise;}
 const cache=new Map();
 const binary64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);};
 async function engine(){
@@ -14,15 +15,15 @@ async function logos(config){
 }
 export function attendancePages(config){
  const pages=[];if(config.track)pages.push({...config,circuitOnly:true});
- const fields=config.fields||[],size=Math.max(4,Math.ceil(fields.length/6));
+ const fields=config.fields||[];if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
  for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true});
  return pages.length?pages:[{...config,hideCircuit:true}];
 }
 export async function renderAttendanceCards(rows,config){
  if(!globalThis.Deno?.version?.deno)return null;
  try{
-  const [mod,images]=await Promise.all([engine(),logos(config)]),font=Uint8Array.from(atob(fontBase64),c=>c.charCodeAt(0));
-  return attendancePages(config).map(page=>{const renderer=new mod.Resvg(teamCardsSvg(rows,page,images),{font:{fontBuffers:[font],defaultFontFamily:'Racing Sans One',loadSystemFonts:false}});try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}});
+  const [mod,images,sport]=await Promise.all([engine(),logos(config),sportFont()]),font=Uint8Array.from(atob(fontBase64),c=>c.charCodeAt(0));
+  return attendancePages(config).map(page=>{const renderer=new mod.Resvg(teamCardsSvg(rows,page,images),{fitTo:{mode:'width',value:page.compactFormula?1920:1440},font:{fontBuffers:[font,sport],defaultFontFamily:'Rajdhani',loadSystemFonts:false}});try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}});
  }catch(e){console.error('Attendance card rendering failed',e.message);return null;}
 }
 export function cardEmbeds(rows,config,artworkUrl,count=1){

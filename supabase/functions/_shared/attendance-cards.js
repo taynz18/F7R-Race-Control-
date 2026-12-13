@@ -5,6 +5,7 @@ const brands=[
 export function cardBrand(name){const b=brands.find(b=>b[0].test(name));return {colour:b?.[2]||'#8ca7c9',logo:b?.[3]};}
 const lines=(value,max=24)=>{const words=String(value||'Driver').replace(/[\r\n\u0000-\u001f]/g,' ').split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}line+=(line?' ':'')+word;}if(line)out.push(line);return out.flatMap(l=>l.length>max?[l.slice(0,max-1)+'…']:l).slice(0,3);};
 export function teamCardsSvg(rows,config,logos={}){
+ if(config.game==='F1'&&config.compactFormula&&!config.circuitOnly)return compactFormulaSvg(rows,config,logos);
  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),mapped=config.fields||[];
  const text=(x,y,value,size=24,fill='#f2f5fc',weight='normal')=>'<text x="'+x+'" y="'+y+'" font-family="Racing Sans One" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+xml(value)+'</text>';
  const panel=config.hideCircuit?{height:0,svg:''}:circuitPanelSvg(config);if(config.circuitOnly)return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330"><rect width="960" height="330" rx="20" fill="#101723"/>'+panel.svg+'</svg>';let y=104+panel.height,parts=[];
@@ -24,6 +25,23 @@ export function teamCardsSvg(rows,config,logos={}){
   });y+=h+20;
  }
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="'+(y+8)+'" viewBox="0 0 960 '+(y+8)+'"><rect width="960" height="'+(y+8)+'" rx="20" fill="#101723"/><rect width="6" height="'+(y+8)+'" rx="3" fill="#2dd4bf"/>'+panel.svg+text(28,48+panel.height,'TEAMS & SEATS',30)+text(28,78+panel.height,config.game+' · '+active.length+' drivers on the grid',20,'#a7b7cd')+parts.join('')+'</svg>';
+}
+export function compactFormulaSvg(rows,config,logos={}){
+ const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),fields=config.fields||[];
+ const text=(x,y,value,size=28,fill='#f5f8ff')=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+fill+'">'+xml(value)+'</text>';
+ let y=82,parts=[];
+ for(let i=0;i<fields.length;i+=2){
+  const cards=fields.slice(i,i+2).map(f=>{const drivers=active.filter(r=>r.team===f.name).sort((a,b)=>(a.seat||99)-(b.seat||99));
+   const slots=[1,2].flatMap(seat=>{const d=drivers.find(r=>r.seat===seat)||drivers.filter(r=>r.seat==null)[seat-1];return lines(seat+' · '+(d?d.driver_name+(d.confirmed_at?' · Reserve':''):'Seat available'),30);});
+   return {f,drivers,slots};});
+  const h=58+Math.max(...cards.map(c=>c.slots.length))*29;
+  cards.forEach((c,j)=>{const x=24+j*468,w=444,{colour,logo}=cardBrand(c.f.name);parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill="#142130" stroke="'+colour+'" stroke-opacity=".8" stroke-width="1.5"/><path d="M'+(x+w-95)+' '+y+'H'+(x+w)+'V'+(y+h)+'H'+(x+w-165)+'Z" fill="'+colour+'" opacity=".08"/><path d="M'+(x+3)+' '+(y+10)+'V'+(y+h-10)+'" stroke="'+colour+'" stroke-width="4"/>');
+   if(logos[logo])parts.push('<image href="'+logos[logo]+'" x="'+(x+14)+'" y="'+(y+9)+'" width="48" height="36" preserveAspectRatio="xMidYMid meet"/>');
+   parts.push(text(x+(logos[logo]?76:18),y+34,c.f.name.toUpperCase(),30),text(x+w-52,y+33,c.drivers.length+'/2',23,colour),'<path d="M'+(x+16)+' '+(y+46)+'H'+(x+w-16)+'" stroke="'+colour+'" opacity=".3"/>');
+   c.slots.forEach((name,k)=>parts.push(text(x+19,y+73+k*29,name,27,name.includes('Seat available')?'#9fb2c8':'#ffffff')));
+  });y+=h+12;
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'"><rect width="960" height="'+(y+10)+'" rx="16" fill="#0b1421"/>'+text(24,36,'F1 · TEAMS & SEATS',32)+text(24,63,active.length+' drivers on the grid',20,'#9fb2c8')+parts.join('')+'</svg>';
 }
 export function responseEmbed(rows){
  const live=rows.filter(r=>!r.checked_out_at),reserve=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),confirmed=live.filter(r=>r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
