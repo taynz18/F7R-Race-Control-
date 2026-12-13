@@ -138,6 +138,9 @@ async function discordAction(action, details = {}) {
       artworkPreview.hidden = !isPreview || !details.artwork && !details.imageFile;
       artworkPreview.textContent = artworkPreview.hidden ? '' : 'Race artwork: ' + (details.imageFile?.name || details.artwork);
       $('attendance-teams').hidden=Boolean(data.simpleVote);$('attendance-emoji-save').hidden=Boolean(data.simpleVote);$('attendance-emoji-help').hidden=Boolean(data.simpleVote);
+      let cards=document.getElementById('attendance-card-preview');
+      if(!cards){cards=document.createElement('img');cards.id='attendance-card-preview';cards.alt='Discord attendance team card preview';cards.style.cssText='display:block;max-width:100%;width:700px;margin:20px 0;border-radius:14px';$('attendance-teams').before(cards);}
+      cards.hidden=!isPreview||!data.cardPreview;if(data.cardPreview)cards.src=data.cardPreview;
       const teams = $('attendance-teams');
       teams.replaceChildren();
       for (const team of data.teams) {
@@ -653,4 +656,3 @@ $('settings-save').onclick = async () => {
   } catch (error) { $('settings-status').textContent = error.message; }
   finally { button.disabled = false; }
 };
-

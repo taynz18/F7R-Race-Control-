@@ -1,3 +1,4 @@
+import {renderAttendanceCards,cardEmbeds,cardPreview} from '../_shared/attendance-card-renderer.js';
 import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
 import {buildTierPolicy,lmuTierRoles,tierRestriction,targetTier,TIER_POLICY_KEY} from '../_shared/attendance-tiers.js';
 import {wecRoleTeams} from "../_shared/wec-teams.js";
@@ -379,7 +380,7 @@ Deno.serve(async (request) => {
       }
       image = {url:imageUrl.href};
     }
-    if (input.action === "preview") return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis});
+    if (input.action === "preview") return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:await cardPreview({game,fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry})});
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -410,13 +411,16 @@ Deno.serve(async (request) => {
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
+    const png=await renderAttendanceCards([],{game,fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
+    if(png)payload.embeds=cardEmbeds([],{game},image?.url);
     let body = JSON.stringify(payload);
     let headers = discordHeaders;
-    if (upload) {
+    if (upload || png) {
       body = new FormData();
-      payload.attachments=[{id:0,filename:upload.name}];
+      payload.attachments=[...(upload?[{id:0,filename:upload.name}]:[]),...(png?[{id:upload?1:0,filename:'attendance-cards.png'}]:[])];
       body.append("payload_json",JSON.stringify(payload));
-      body.append("files[0]",upload.file,upload.name);
+      if(upload)body.append("files[0]",upload.file,upload.name);
+      if(png)body.append('files['+(upload?1:0)+']',new Blob([png],{type:'image/png'}),'attendance-cards.png');
       headers={Authorization:discordHeaders.Authorization};
     }
     const message = await fetch(api+"/channels/"+channel.id+"/messages",{method:"POST",headers,body});
@@ -434,5 +438,4 @@ Deno.serve(async (request) => {
     return reply({error:"Discord attendance service is unavailable."},502);
   }
 });
-
 

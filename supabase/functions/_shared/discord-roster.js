@@ -1,3 +1,4 @@
+import {renderAttendanceCards,cardEmbeds,discordCardBody} from './attendance-card-renderer.js';
 import {refreshOpenClassRoster} from './open-class.js';
 import {TIER_POLICY_KEY} from './attendance-tiers.js';
 const api = "https://discord.com/api/v10";
@@ -224,13 +225,15 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   let rows = await load();
   for (let attempt=0; attempt<3; attempt++) {
     const roster = rosterEmbed(rows,config.fields,["F1","F2"].includes(config.game),limit,classIcons,config.openEntry);
-    const artwork = interaction.message.embeds.find(embed=>embed.title==="Live check-in lineup")?.image?.url;
+    const artwork = interaction.message.embeds.find(embed=>embed.title==="Race artwork")?.image?.url ?? interaction.message.embeds.find(embed=>embed.title==="Live check-in lineup" && !embed.image?.url?.includes("attendance-cards"))?.image?.url;
     const attachment = interaction.message.attachments?.find(item=>item.filename.startsWith("race-artwork."));
     if (attachment || artwork) roster.image = {url:attachment ? "attachment://"+attachment.filename : artwork};
+    const png=await renderAttendanceCards(rows,config);
+    const payload={embeds:png?cardEmbeds(rows,config,attachment?'attachment://'+attachment.filename:artwork):[roster],components,allowed_mentions:{parse:[]},
+      ...(config.legacy && typeof interaction.message.content==='string'?{content:interaction.message.content.split('\n').filter(line=>!line.startsWith('**Full-time role:**')).join('\n')}: {})};
+    const cardBody=png?discordCardBody(payload,png,(interaction.message.attachments||[]).filter(a=>!a.filename.startsWith('attendance-cards')).map(a=>({id:a.id,filename:a.filename}))):null;
     const updated = await fetch(api+"/channels/"+(interaction.channel_id ?? interaction.channel?.id)+"/messages/"+interaction.message.id,{
-      method:"PATCH",headers:{Authorization:"Bot "+token,"Content-Type":"application/json"},
-      body:JSON.stringify({embeds:[roster],components,allowed_mentions:{parse:[]},
-        ...(config.legacy && typeof interaction.message.content==="string" ? {content:interaction.message.content.split("\n").filter(line=>!line.startsWith("**Full-time role:**")).join("\n")} : {})})
+      method:"PATCH",headers:{Authorization:"Bot "+token,...(!cardBody?{'Content-Type':'application/json'}:{})},body:cardBody||JSON.stringify(payload)
     });
     if (!updated.ok) return false;
     const latest = await load();
@@ -239,6 +242,5 @@ export async function refreshDiscordRoster(interaction, guild, service, config) 
   }
   return false;
 }
-
 
 
