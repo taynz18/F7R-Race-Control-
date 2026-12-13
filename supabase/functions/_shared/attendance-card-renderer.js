@@ -18,7 +18,7 @@ export async function renderAttendanceCards(rows,config){
  try{
   const [mod,images]=await Promise.all([engine(),logos(config)]),font=Uint8Array.from(atob(fontBase64),c=>c.charCodeAt(0));
   const renderer=new mod.Resvg(teamCardsSvg(rows,config,images),{font:{fontBuffers:[font],defaultFontFamily:'Racing Sans One',loadSystemFonts:false}});
-  try{return renderer.render().asPng();}finally{renderer.free();}
+  try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}
  }catch(e){console.error('Attendance card rendering failed',e.message);return null;}
 }
 export function cardEmbeds(rows,config,artworkUrl){
