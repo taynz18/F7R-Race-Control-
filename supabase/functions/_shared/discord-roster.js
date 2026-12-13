@@ -1,3 +1,4 @@
+import {attendanceWinners} from './attendance-winners.js';
 import {attendanceLayout,ATTENDANCE_V2} from './attendance-layout.js';
 import {messageActionRows,messageComponents,attendanceHeader,messageArtwork} from './discord-message.js';
 import {raceDetails} from './attendance-circuit.js';
@@ -171,7 +172,7 @@ export async function readPostConfig(message, guild, service) {
 export async function refreshDiscordRoster(interaction, guild, service, config) {
   if(config.simpleVote===true)return refreshOpenClassRoster(interaction,guild,service,fetch,config);
   config=raceDetails(config,interaction.message);
-  if(interaction.message.flags&ATTENDANCE_V2)config={...config,wideCards:true};
+  if(interaction.message.flags&ATTENDANCE_V2){config={...config,wideCards:true};if(!config.winnerSummary||config.winnerSummary.status==='unavailable'||Date.now()-Number(config.winnerSummary.checkedAt||0)>120000)config.winnerSummary=await attendanceWinners(config,service);}
   const token = Deno.env.get("F7R_DISCORD_BOT_TOKEN");
   if (!token) return false;
   if (config.legacy && !await savePostConfig(guild,postKey(interaction.message),{...config,legacy:false},service)) return false;

@@ -25,6 +25,8 @@ export function attendanceLayout({header,rows=[],config={},imageCount=0,artwork,
  const lists=response.fields.filter(field=>field.value!=='Awaiting responses');
  if(!imageCount)attendance.push(text(response.description));
  if(lists.length)attendance.push(text(lists.map(field=>'**'+field.name+'**\n'+field.value).join('\n\n')));
+ if(!imageCount&&config.winnerSummary){const w=config.winnerSummary;const safe=s=>String(s||'').replace(/[\r\n]/g,' ').replace(/[\\*_~\x60|<>\[\]@]/g,c=>'\\'+c);attendance.push(text('**Last winner at this circuit**\n'+safe(w.label)+' · '+safe(w.track)+'\n'+w.classes.map(cls=>{const r=w.winners.find(r=>r.class===cls);return (cls==='Overall'?'':cls+' · ')+(r?safe(r.name):w.status==='unavailable'?'Result history unavailable':'No recorded winner yet');}).join('\n')));}
+ if(imageCount&&config.winnerSummary&&attendance.length>1)attendance.push(attendance.shift());
  // Reserve room for Discord's text limits, including busy grids and long notes.
  let budget=4000;
  for(const part of [...briefing,...teams,...attendance].filter(part=>part.type===10)){

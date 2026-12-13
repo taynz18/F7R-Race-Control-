@@ -1,3 +1,4 @@
+import {attendanceWinners} from '../_shared/attendance-winners.js';
 import {attendanceLayout} from '../_shared/attendance-layout.js';
 import {renderAttendanceCards,cardPreview,discordCardBody} from '../_shared/attendance-card-renderer.js';
 import {openClassPost,openClassRosterKey} from '../_shared/open-class.js';
@@ -381,7 +382,9 @@ Deno.serve(async (request) => {
       }
       image = {url:imageUrl.href};
     }
-    if (input.action === "preview") {const cardPages=await cardPreview({wideCards:true,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
+    const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
+    const winnerSummary=await attendanceWinners({game,track:track.trim(),startsAt,tierRank,openEntry,lineup:customLineup?.name||(isLmu?series:tier)},service);
+    if (input.action === "preview") {const cardPages=await cardPreview({wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -394,8 +397,7 @@ Deno.serve(async (request) => {
     const classEmoji = name => classEmojiFor(emojis,name);
     const classIcons = Object.fromEntries(["Hypercar","LMGT3","GT3","Reserve"].map(name=>[name,classEmojiText(classEmoji(name))]));
     const roster = {...rosterEmbed([],lineupFields,isFormula(game),4096,classIcons,openEntry),image};
-    const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
-    if (!await savePostConfig(guild,nonce,{layoutVersion:2,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
+    if (!await savePostConfig(guild,nonce,{layoutVersion:2,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
       return reply({error:"Could not save the check-in role mappings."},502);
     }
     const checkInButtons = isLmu ? [
@@ -412,8 +414,8 @@ Deno.serve(async (request) => {
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
-    const png=await renderAttendanceCards([],{wideCards:true,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
-    const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim()},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
+    const png=await renderAttendanceCards([],{wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
+    const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim(),winnerSummary},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
     payload={...layout,allowed_mentions:payload.allowed_mentions,nonce,enforce_nonce:true};
     let body = JSON.stringify(payload);
     let headers = discordHeaders;
