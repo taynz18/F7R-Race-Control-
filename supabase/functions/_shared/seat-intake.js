@@ -5,7 +5,7 @@ const input=(id,max,value)=>({type:4,custom_id:id,style:1,required:true,max_leng
 const fields=i=>Object.fromEntries((i.data.components||[]).flatMap(r=>[r.component,...r.components||[]].filter(Boolean)).map(c=>[c.custom_id,c.value]));
 function preview(t){
  const p=t.profile;
- return {content:'**Confirm your '+t.series+' seat request**\nDiscord name: '+p.discord_name+'\nGamertag: '+p.gamertag+'\nReal name: '+p.real_name+'\nRace number: '+p.race_number+'\n'+(t.series==='LMU'?'Class: '+p.lmu_class+'\n':'')+'Country: '+p.country+' '+p.flag+'\nProposed server nickname: **'+p.nickname+'**\n'+(p.nickname_shortened?'The nickname is shortened to fit Discord; your full supplied name stays in the request.\n':'')+'This changes your nickname across the whole F7R server. Your private application keeps your supplied details. If Discord prevents the nickname change, staff will be notified and your ticket will still open.',components:rowButtons([button('Confirm and open ticket','f7r-seat-confirm:'+t.id+':'+t.revision,3),button('Cancel this draft','f7r-seat-cancel:'+t.id,4)])};
+ return {content:'**Confirm your '+t.series+' seat request**\nDiscord name: '+(p.discord_name||p.online_name)+'\nGamertag: '+(p.gamertag||p.racing_name)+'\nReal name: '+(p.real_name||p.racing_name)+'\nRace number: '+(p.race_number||'Not supplied in existing request')+'\n'+(t.series==='LMU'?'Class: '+p.lmu_class+'\n':'')+'Country: '+p.country+' '+p.flag+'\nProposed server nickname: **'+p.nickname+'**\n'+(p.nickname_shortened?'The nickname is shortened to fit Discord; your full supplied name stays in the request.\n':'')+'This changes your nickname across the whole F7R server. Your private application keeps your supplied details. If Discord prevents the nickname change, staff will be notified and your ticket will still open.',components:rowButtons([button(t.status==='opening'?'Retry opening ticket':'Confirm and open ticket','f7r-seat-confirm:'+t.id+':'+t.revision,3),button('Cancel this draft','f7r-seat-cancel:'+t.id,4)])};
 }
 async function next(s,t){
  const p=t.profile;
@@ -40,7 +40,8 @@ export async function seatIntakeInteraction(i,s,defer){
    const profile={incomplete:true,intake,country_matches:matches,original_nickname:member.nick||null,online_name:intake.discord_name,racing_name:id==='LMU'?intake.real_name:intake.gamertag};
    let t=await s.db('rpc/f7r_seat_draft','POST',{p_guild:s.guild,p_driver:user.id,p_series:id,p_profile:profile,p_snapshot:config});if(Array.isArray(t))t=t[0];
    if(t.channel_id)return {content:'You already have an open '+id+' request: '+seatURL(s,t),components:[]};
-   if(t.status!=='draft')throw Error('Your existing request is being processed. Please wait before trying again.');
+   if(t.status==='opening'&&!t.channel_id&&!t.profile.incomplete&&Date.now()-Date.parse(t.updated_at)>=30000)return preview(t);
+   if(t.status!=='draft')throw Error('Your existing request is being processed. Please wait 30 seconds, then reopen the form to retry your saved request.');
    return next(s,t);
  });
  if(['f7r-seat-choice','f7r-seat-class'].includes(kind))return defer(async()=>{
