@@ -1,5 +1,6 @@
 import fontBase64 from './attendance-font.js';
 import {teamCardsSvg,cardBrand,responseEmbed} from './attendance-cards.js';
+import {attendanceTextResources,inlineAttendanceText} from './attendance-text.js';
 let enginePromise,sportFontPromise;
 async function sportFont(){if(!sportFontPromise)sportFontPromise=fetch('https://raw.githubusercontent.com/google/fonts/9d1ce2fc3c335cca32b6db00c19f55d57b0a68fe/ofl/rajdhani/Rajdhani-SemiBold.ttf',{signal:AbortSignal.timeout(6000)}).then(async r=>{if(!r.ok)throw Error('Sport font unavailable');return new Uint8Array(await r.arrayBuffer());}).catch(e=>{sportFontPromise=null;throw e;});return sportFontPromise;}
 const cache=new Map();
@@ -23,7 +24,8 @@ export async function renderAttendanceCards(rows,config){
  if(!globalThis.Deno?.version?.deno)return null;
  try{
   const [mod,images,sport]=await Promise.all([engine(),logos(config),sportFont()]),font=Uint8Array.from(atob(fontBase64),c=>c.charCodeAt(0));
-  return attendancePages(config).map(page=>{const renderer=new mod.Resvg(teamCardsSvg(rows,page,images),{fitTo:{mode:'width',value:page.compactFormula?1920:1440},font:{fontBuffers:[font,sport],defaultFontFamily:'Rajdhani',loadSystemFonts:false}});try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}});
+  const pages=attendancePages(config),svgs=pages.map(page=>teamCardsSvg(rows,page,images)),text=await attendanceTextResources(svgs,font,sport);
+  return pages.map((page,i)=>{const renderer=new mod.Resvg(inlineAttendanceText(svgs[i],text.faces,text.emojiImages),{fitTo:{mode:'width',value:page.compactFormula?1920:1440},font:{fontBuffers:text.buffers,defaultFontFamily:'Rajdhani',loadSystemFonts:false}});try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}});
  }catch(e){console.error('Attendance card rendering failed',e.message);return null;}
 }
 export function cardEmbeds(rows,config,artworkUrl,count=1){

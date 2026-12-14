@@ -1,9 +1,10 @@
 import {circuitPanelSvg} from './attendance-circuit.js';
+import {wrapCardLines,graphemes} from './attendance-text.js';
 const xml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const brands=[
  [/mercedes/i,'Mercedes','#2dd4bf','mercedes.png'],[/red\s?bull(?!s)/i,'Red Bull Racing','#4778ff','red-bull.png'],[/ferrari/i,'Ferrari','#f04452','ferrari.png'],[/mclaren/i,'McLaren','#ff9a3b','mclaren.png'],[/aston/i,'Aston Martin','#25b69b','aston-martin.png'],[/alpine/i,'Alpine','#49b9ff','alpine.png'],[/racing\s?bulls/i,'Racing Bulls','#829bff','racing-bulls.png'],[/williams/i,'Williams','#70c7ff','williams.png'],[/haas/i,'Haas','#cfd4df','haas.png'],[/audi/i,'Audi','#f34d57','audi.png'],[/cadillac/i,'Cadillac','#d3bf88','cadillac.png'],[/porsche/i,'Porsche','#d5b469','porsche.png'],[/toyota/i,'Toyota','#ee4750','factory/toyota.png'],[/peugeot/i,'Peugeot','#9eafe3','factory/peugeot.png'],[/genesis/i,'Genesis','#ab98d8','factory/genesis.png'],[/lexus/i,'Lexus','#73c8b8','wec/lexus.lmu.gt3.2026.png'],[/bmw/i,'BMW','#73baff','bmw.png'],[/chevrolet|corvette/i,'Chevrolet','#e8be53','wec/corvette.gt3.lmu.2026.png'],[/ford/i,'Ford','#639eff','wec/ford.gt3.lmu.2026.png'],[/honda/i,'Honda','#ef6571','honda.png']];
 export function cardBrand(name){const b=brands.find(b=>b[0].test(name));return {colour:b?.[2]||'#8ca7c9',logo:b?.[3]};}
-const lines=(value,max=24)=>{const words=String(value||'Driver').replace(/[\r\n\u0000-\u001f]/g,' ').split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}line+=(line?' ':'')+word;}if(line)out.push(line);return out.flatMap(l=>l.length>max?[l.slice(0,max-1)+'…']:l).slice(0,3);};
+const lines=wrapCardLines;
 export function teamCardsSvg(rows,config,logos={}){
  if(config.responseOnly)return reserveSummarySvg(rows,config.winnerSummary);
  if(config.compactFormula&&!config.circuitOnly)return compactFormulaSvg(rows,config,logos);
@@ -30,7 +31,7 @@ export function teamCardsSvg(rows,config,logos={}){
 export function compactFormulaSvg(rows,config,logos={}){
  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),fields=config.fields||[];
  const formula=['F1','F2'].includes(config.game),capacity=config.openEntry?null:formula||config.twoSeats?2:null;
- const text=(x,y,value,size=28,fill='#f5f8ff')=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+fill+'">'+xml(value)+'</text>';
+ const text=(x,y,value,size=28,fill='#f5f8ff',maxWidth=0)=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+fill+'"'+(maxWidth?' data-max-width="'+maxWidth+'"':'')+'>'+xml(value)+'</text>';
  const large=config.wideCards===true;let y=config.continued?14:82,parts=[];
  for(let i=0;i<fields.length;i+=2){
   const cards=fields.slice(i,i+2).map(f=>{const drivers=active.filter(r=>r.team===f.name).sort((a,b)=>(a.seat||99)-(b.seat||99)),raceClass=/^(Hypercar|LMGT3|GT3) · /.exec(f.name)?.[1];
@@ -45,7 +46,7 @@ export function compactFormulaSvg(rows,config,logos={}){
    parts.push(text(x+w-52,y+33,c.drivers.length+(capacity?'/'+capacity:''),23,colour));
    if(!formula)parts.push(text(x+18,y+header-8,c.raceClass||'OPEN GRID',18,colour));
    parts.push('<path d="M'+(x+16)+' '+(y+header)+'H'+(x+w-16)+'" stroke="'+colour+'" opacity=".3"/>');
-   c.slots.forEach((name,k)=>parts.push(text(x+19,y+header+(large?32:27)+k*step,name,large?32:27,name.includes('Seat available')||name==='Awaiting check-ins'?'#9fb2c8':'#ffffff')));
+   c.slots.forEach((name,k)=>parts.push(text(x+19,y+header+(large?32:27)+k*step,name,large?32:27,name.includes('Seat available')||name==='Awaiting check-ins'?'#9fb2c8':'#ffffff',w-38)));
   });y+=h+12;
  }
  const series=config.game==='Assetto Corsa Competizione'?'ACC':config.game==='Le Mans Ultimate'?'LMU':config.game;
@@ -71,7 +72,7 @@ export function responseEmbed(rows){
 function winnerBox(summary,y){
  const classes=summary.classes||['Overall'],height=104+classes.length*106;
  const text=(x,dy,value,size=25,colour='#f3dfaa')=>'<text x="'+x+'" y="'+(y+dy)+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+colour+'">'+xml(value)+'</text>';
- const short=(s,n=66)=>String(s||'').length>n?String(s).slice(0,n-1)+'…':s;
+ const short=(s,n=66)=>graphemes(s).length>n?graphemes(s).slice(0,n-1).join('')+'…':s;
  let svg='<defs><linearGradient id="winner-gold" x2="1" y2="1"><stop stop-color="#4b3c1c"/><stop offset="1" stop-color="#201d19"/></linearGradient></defs><rect x="24" y="'+(y+8)+'" width="912" height="'+(height-24)+'" rx="12" fill="url(#winner-gold)" stroke="#e8bf58" stroke-width="2"/>'+text(46,45,'LAST WINNER AT THIS CIRCUIT',31,'#f5ce68')+text(46,75,short(summary.label+' · '+summary.track),23);
  classes.forEach((cls,i)=>{
   const winner=summary.winners?.find(w=>w.class===cls),top=108+i*106,prefix=cls==='Overall'?'':cls.toUpperCase()+' · ';
