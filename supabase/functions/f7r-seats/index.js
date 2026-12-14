@@ -18,7 +18,7 @@ export async function handleSeats(request,env=Deno.env.get.bind(Deno.env)){
    if(input.action==='load'){
      const [roles,channels,requests,bot]=await Promise.all([s.discord('/guilds/'+s.guild+'/roles'),s.discord('/guilds/'+s.guild+'/channels'),s.db('f7r_seat_requests?guild_id=eq.'+s.guild+'&order=created_at.asc&limit=1000'),s.member(APP_ID)]);
      const top=Math.max(0,...roles.filter(r=>bot.roles.includes(r.id)).map(r=>r.position));
-     return reply({guild_id:s.guild,settings,requests,category_usage:channels.filter(c=>c.parent_id===settings?.config.category_id).length,roles:roles.filter(r=>r.id!==s.guild&&!r.managed).map(({id,name,position,permissions})=>({id,name,assignable:position<top&&!(BigInt(permissions||0)&(8n|16n|32n|268435456n|134217728n|4n|2n|8192n|536870912n|1099511627776n))})),channels:channels.filter(c=>c.type===0||c.type===4).map(({id,name,type})=>({id,name,type}))});
+     return reply({guild_id:s.guild,settings,requests,roles:roles.filter(r=>r.id!==s.guild&&!r.managed).map(({id,name,position,permissions})=>({id,name,assignable:position<top&&!(BigInt(permissions||0)&(8n|16n|32n|268435456n|134217728n|4n|2n|8192n|536870912n|1099511627776n))})),channels:channels.filter(c=>c.type===0||c.type===4).map(({id,name,type})=>({id,name,type}))});
    }
    if(input.action==='save'){
      const config=validateSeatSettings({...input.config,additional_desk_channel_ids:input.config?.additional_desk_channel_ids??settings?.config.additional_desk_channel_ids??[]}),[roles,channels]=await Promise.all([s.discord('/guilds/'+s.guild+'/roles'),s.discord('/guilds/'+s.guild+'/channels')]);

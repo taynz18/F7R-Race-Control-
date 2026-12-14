@@ -57,13 +57,7 @@ export function createService(env,send=fetch) {
  };
  const discord=async(path,method='GET',body)=>{
    const r=await send('https://discord.com/api/v10'+path,{method,headers:{Authorization:'Bot '+token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-   if(!r.ok){
-    const error=await r.json().catch(()=>({}));
-    const categoryFull=error.code===50035&&JSON.stringify(error.errors?.parent_id||{}).includes('CHANNEL_PARENT_MAX_CHANNELS');
-    const message=categoryFull?'The ticket category is full. Reopen your saved request and retry.':error.code===30013?'The Discord server has reached its channel limit. Staff need to free a channel before this saved request can open.':error.code===30030?'The server has reached its category limit. Staff need to free space before this saved request can open.':r.status===403?'Discord permission denied. Check the bot’s View Channel, Send Messages, Embed Links and Manage Channels permissions.':r.status===429?'Discord is busy. Try again shortly.':'Discord request failed (HTTP '+r.status+').';
-    console.error('Discord API rejected',method,path.replace(/\/webhooks\/[^/]+\/[^/]+/,'/webhooks/[redacted]'),r.status,error.code||'unknown',Object.keys(error.errors||{}).join(','));
-    throw Object.assign(Error(message),{status:r.status,code:error.code,fields:Object.keys(error.errors||{})});
-   }
+   if(!r.ok)throw Object.assign(Error(r.status===403?'Discord permission denied. Check the bot’s View Channel, Send Messages, Embed Links and Manage Channels permissions.':r.status===429?'Discord is busy. Try again shortly.':'Discord request failed (HTTP '+r.status+').'),{status:r.status});
    return r.status===204?null:r.json();
  };
  const route=async id=>(await db('f7r_steward_routes?guild_id=eq.'+guild+'&id=eq.'+encodeURIComponent(id)))[0];

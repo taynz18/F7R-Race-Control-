@@ -74,19 +74,9 @@ export async function openSeatTicket(s,t,actor){
  if(!['draft','opening','waiting'].includes(t.status))throw Error('This request is no longer waiting.');
  if(t.status==='waiting')return seatSummary(s,t);
  const settings=await seatSettings(s);if(!settings?.config.enabled)throw Error('Seat requests are currently closed.');
- if(t.status==='opening'&&!t.channel_id&&Date.now()-Date.parse(t.updated_at)<30000)throw Error('Your ticket is being opened. Please wait 30 seconds and confirm again.');
- if(!t.channel_id){
-  // Claim every retry with the same optimistic revision check used by fresh drafts.
-  t=await seatUpdate(s,t,{status:'opening',snapshot:settings.config});
-  const channels=await s.discord('/guilds/'+s.guild+'/channels'),topic='F7R seat request '+t.id;
-  let ch=channels.find(c=>c.topic===topic&&c.type===0);
-  if(!ch){
-   const permissions=[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))];
-   const parent=await seatTicketCategory(s,t,channels,permissions);
-   ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:parent,permission_overwrites:[...permissions,{id:t.driver_id,type:1,allow:'117760',deny:'0'}]});
-  }
-  t=await seatUpdate(s,t,{channel_id:ch.id});
- }
+ if(t.status==='draft')t=await seatUpdate(s,t,{status:'opening',snapshot:settings.config});
+ else if(!t.channel_id&&Date.now()-Date.parse(t.updated_at)<30000)throw Error('Your ticket is being opened. Please wait 30 seconds and confirm again.');
+ if(!t.channel_id){const channels=await s.discord('/guilds/'+s.guild+'/channels'),topic='F7R seat request '+t.id;let ch=channels.find(c=>c.topic===topic&&c.type===0);if(!ch)ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:t.snapshot.category_id,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},{id:t.driver_id,type:1,allow:'117760',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});t=await seatUpdate(s,t,{channel_id:ch.id});}
  if(!t.profile.nickname_status){let nickname_status='applied';try{const member=await s.member(actor);if(member.nick!==t.profile.nickname)await s.discord('/guilds/'+s.guild+'/members/'+actor,'PATCH',{nick:t.profile.nickname});}catch{nickname_status='manual_needed';}t=await seatUpdate(s,t,{profile:{...t.profile,nickname_status}});}
  t=await seatUpdate(s,t,{status:'waiting'});return seatSummary(s,t);
 }
@@ -112,17 +102,4 @@ export async function publishSeatDesk(s,settings){
  const desk_messages=Object.fromEntries(channels.map(id=>[id,messages[id]]));
  const rows=await s.db('f7r_seat_settings?guild_id=eq.'+s.guild+'&revision=eq.'+settings.revision,'PATCH',{config:{...config,desk_messages,message_id:messages[config.desk_channel_id]},revision:settings.revision+1});if(!rows.length)throw Error('Desk posted, but settings changed. Refresh settings before publishing again.');
  return {url:urls[0],urls};
-}
-
-export async function seatTicketCategory(s,t,channels,permissions){
- const base=t.snapshot.category_id,count=id=>channels.filter(c=>c.parent_id===id).length;
- const category=channels.find(c=>c.id===base&&c.type===4);
- if(!category)throw Error('The configured seat-ticket category is unavailable. Ask staff to check the seat-request settings.');
- if(count(base)<50)return base;
- const prefix=category.name.slice(0,75)+' · seats ',number=name=>name.startsWith(prefix)&&/^\d+$/.test(name.slice(prefix.length))?Number(name.slice(prefix.length)):0;
- const overflow=channels.filter(c=>c.type===4&&number(c.name)).sort((a,b)=>number(a.name)-number(b.name));
- const available=overflow.find(c=>count(c.id)<50);if(available)return available.id;
- const next=Math.max(1,...overflow.map(c=>number(c.name)))+1;
- const created=await s.discord('/guilds/'+s.guild+'/channels','POST',{type:4,name:prefix+next,permission_overwrites:permissions});
- return created.id;
 }
