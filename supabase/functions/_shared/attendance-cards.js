@@ -5,6 +5,12 @@ const brands=[
  [/mercedes/i,'Mercedes','#2dd4bf','mercedes.png'],[/red\s?bull(?!s)/i,'Red Bull Racing','#4778ff','red-bull.png'],[/ferrari/i,'Ferrari','#f04452','ferrari.png'],[/mclaren/i,'McLaren','#ff9a3b','mclaren.png'],[/aston/i,'Aston Martin','#25b69b','aston-martin.png'],[/alpine/i,'Alpine','#49b9ff','alpine.png'],[/racing\s?bulls/i,'Racing Bulls','#829bff','racing-bulls.png'],[/williams/i,'Williams','#70c7ff','williams.png'],[/haas/i,'Haas','#cfd4df','haas.png'],[/audi/i,'Audi','#f34d57','audi.png'],[/cadillac/i,'Cadillac','#d3bf88','cadillac.png'],[/porsche/i,'Porsche','#d5b469','porsche.png'],[/toyota/i,'Toyota','#ee4750','factory/toyota.png'],[/peugeot/i,'Peugeot','#9eafe3','factory/peugeot.png'],[/genesis/i,'Genesis','#ab98d8','factory/genesis.png'],[/lexus/i,'Lexus','#73c8b8','wec/lexus.lmu.gt3.2026.png'],[/bmw/i,'BMW','#73baff','bmw.png'],[/chevrolet|corvette/i,'Chevrolet','#e8be53','wec/corvette.gt3.lmu.2026.png'],[/ford/i,'Ford','#639eff','wec/ford.gt3.lmu.2026.png'],[/honda/i,'Honda','#ef6571','honda.png']];
 export function cardBrand(name){const b=brands.find(b=>b[0].test(name));return {colour:b?.[2]||'#8ca7c9',logo:b?.[3]};}
 const lines=wrapCardLines;
+// Team colour rises smoothly from the bottom; no hard diagonal behind names.
+function cardSurface(x,y,w,h,colour,rx=10){
+ const id='card-rise-'+x+'-'+y;
+ const tint=amount=>'#'+[20,33,48].map((base,i)=>Math.round(base+(parseInt(colour.slice(1+i*2,3+i*2),16)-base)*amount).toString(16).padStart(2,'0')).join('');
+ return '<defs><linearGradient id="'+id+'" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="'+tint(.38)+'"/><stop offset=".5" stop-color="'+tint(.16)+'"/><stop offset="1" stop-color="'+tint(.02)+'"/></linearGradient></defs><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="url(#'+id+')" stroke="'+colour+'" stroke-opacity=".85" stroke-width="1.5"/>';
+}
 export function teamCardsSvg(rows,config,logos={}){
  if(config.responseOnly)return reserveSummarySvg(rows,config.winnerSummary);
  if(config.compactFormula&&!config.circuitOnly)return compactFormulaSvg(rows,config,logos);
@@ -18,7 +24,7 @@ export function teamCardsSvg(rows,config,logos={}){
    return {f,drivers,capacity,driverLines,height:126+driverLines.length*38};
   });
   const h=Math.max(...pair.map(p=>p.height));
-  pair.forEach((p,j)=>{const x=28+j*466,w=438,{colour,logo}=cardBrand(p.f.name);parts.push('<g><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="15" fill="#18212e" stroke="'+colour+'" stroke-opacity=".65"/><path d="M'+x+' '+(y+15)+' Q'+x+' '+y+' '+(x+15)+' '+y+' H'+(x+w-15)+' Q'+(x+w)+' '+y+' '+(x+w)+' '+(y+15)+' V'+(y+h)+' H'+x+'Z" fill="'+colour+'" opacity=".10"/><path d="M'+(x+5)+' '+(y+16)+'V'+(y+h-16)+'" stroke="'+colour+'" stroke-width="5" stroke-linecap="round"/><path d="M'+(x+w-115)+' '+y+'H'+(x+w)+'V'+(y+h)+'H'+(x+w-195)+'Z" fill="#ffffff" opacity=".025"/>');
+  pair.forEach((p,j)=>{const x=28+j*466,w=438,{colour,logo}=cardBrand(p.f.name);parts.push('<g>'+cardSurface(x,y,w,h,colour,15)+'<path d="M'+(x+5)+' '+(y+16)+'V'+(y+h-16)+'" stroke="'+colour+'" stroke-width="5" stroke-linecap="round"/>');
    if(logos[logo])parts.push('<image href="'+logos[logo]+'" x="'+(x+19)+'" y="'+(y+16)+'" width="68" height="54" preserveAspectRatio="xMidYMid meet"/>');
    const name=p.f.name.replace(/^(Hypercar|LMGT3|GT3) · /,'');parts.push(text(x+(logos[logo]?102:24),y+45,name.length>21?name.slice(0,20)+'…':name,32),'<path d="M'+(x+22)+' '+(y+65)+'H'+(x+w-22)+'" stroke="'+colour+'" opacity=".28"/>',text(x+24,y+100,(/^(Hypercar|LMGT3|GT3) · /.exec(p.f.name)?.[1]?/^(Hypercar|LMGT3|GT3) · /.exec(p.f.name)[1]+' · ':'')+(p.capacity?p.drivers.length+' / '+p.capacity+' seats':p.drivers.length+' checked in'),24,colour));
    p.driverLines.forEach((l,k)=>parts.push(text(x+24,y+142+k*38,l,30)));
@@ -40,7 +46,7 @@ export function compactFormulaSvg(rows,config,logos={}){
    const slots=capacity?[1,2].flatMap(seat=>{const d=drivers.find(r=>r.seat===seat)||drivers.filter(r=>r.seat==null)[seat-1];return lines(seat+' · '+(d?d.driver_name+(d.confirmed_at?' · Reserve':''):'Seat available'),large?26:30);}):drivers.length?drivers.flatMap(d=>lines(d.driver_name+(d.confirmed_at?' · Reserve':''),large?26:30)):['Awaiting check-ins'];
    return {f,drivers,slots,titles,raceClass};});
   const step=large?35:29,header=(large?52:46)+(Math.max(...cards.map(c=>c.titles.length))-1)*27+(formula?0:19),h=header+12+Math.max(...cards.map(c=>c.slots.length))*step;
-  cards.forEach((c,j)=>{const x=24+j*468,w=444,{colour,logo}=cardBrand(c.f.name);parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill="#142130" stroke="'+colour+'" stroke-opacity=".8" stroke-width="1.5"/><path d="M'+(x+w-95)+' '+y+'H'+(x+w)+'V'+(y+h)+'H'+(x+w-165)+'Z" fill="'+colour+'" opacity=".08"/><path d="M'+(x+3)+' '+(y+10)+'V'+(y+h-10)+'" stroke="'+colour+'" stroke-width="4"/>');
+  cards.forEach((c,j)=>{const x=24+j*468,w=444,{colour,logo}=cardBrand(c.f.name);parts.push(cardSurface(x,y,w,h,colour)+'<path d="M'+(x+3)+' '+(y+10)+'V'+(y+h-10)+'" stroke="'+colour+'" stroke-width="4"/>');
    if(logos[logo])parts.push('<image href="'+logos[logo]+'" x="'+(x+14)+'" y="'+(y+9)+'" width="48" height="36" preserveAspectRatio="xMidYMid meet"/>');
    c.titles.forEach((title,k)=>parts.push(text(x+(logos[logo]?76:18),y+34+k*27,title,large?(formula?34:30):formula?30:26)));
    parts.push(text(x+w-52,y+33,c.drivers.length+(capacity?'/'+capacity:''),23,colour));
@@ -57,7 +63,7 @@ export function reserveSummarySvg(rows,winnerSummary){
  const live=rows.filter(r=>!r.checked_out_at),waiting=live.filter(r=>r.placement==='Reserve'&&!r.confirmed_at),out=rows.filter(r=>r.checked_out_at);
  const text=(x,y,s,size=28,colour='#f4f7ff')=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+colour+'">'+xml(s)+'</text>';
  const winner=winnerSummary?winnerBox(winnerSummary,282):{height:0,svg:''};
- const box=(x,title,count,colour,note)=>'<rect x="'+x+'" y="78" width="444" height="132" rx="12" fill="#142130" stroke="'+colour+'" stroke-opacity=".8"/><path d="M'+(x+4)+' 91V197" stroke="'+colour+'" stroke-width="4"/><path d="M'+(x+330)+' 78H'+(x+444)+'V210H'+(x+240)+'Z" fill="'+colour+'" opacity=".08"/>'+text(x+20,114,title,30)+text(x+20,153,count+' responded',26,colour)+text(x+20,188,note,23,'#aabbd0');
+ const box=(x,title,count,colour,note)=>cardSurface(x,78,444,132,colour,12)+'<path d="M'+(x+4)+' 91V197" stroke="'+colour+'" stroke-width="4"/>'+text(x+20,114,title,30)+text(x+20,153,count+' responded',26,colour)+text(x+20,188,note,23,'#aabbd0');
  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(282+winner.height)+'" viewBox="0 0 960 '+(282+winner.height)+'">'+text(24,44,'RESERVES & ATTENDANCE',32)+box(24,'RESERVE DRIVERS',waiting.length,'#e8bf58',waiting.length?'Available for reserve seats':'Awaiting responses')+box(492,'NOT PARTICIPATING',out.length,'#f15b70',out.length?'Unable to race':'Awaiting responses')+text(24,252,'CHECKED IN: '+live.length,26,'#59e0a1')+text(492,252,'NOT PARTICIPATING: '+out.length,26,'#f15b70')+winner.svg+'</svg>';
 }
 export function responseEmbed(rows){
