@@ -132,7 +132,7 @@ async function discordAction(action, details = {}) {
       $('attendance-send').hidden = !isPreview;
       $('attendance-queue-add').hidden = !isPreview;
       $('attendance-emoji-save').disabled = !data.emojiAvailable;
-      $('attendance-eligibility').textContent = isPreview ? (data.simpleVote ? 'Open vote. Any server member can choose Participating or Not participating.'+(data.linkedChannels>1?' Both channels share one list and one vote per driver.':'') : data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
+      $('attendance-eligibility').textContent = isPreview ? (data.simpleVote ? 'Open vote. Any server member can choose Participating or Not participating.'+(data.linkedChannels>1?' Both channels share one list and one vote per driver.':'') : data.openEntry ? 'Open entry. Drivers choose a car in Discord. No roles required.' : data.individualDrivers ? 'Full-time LMU entry requires WEC Full Time Driver, the matching class tier role and one assigned car role. Cars are automatic; there is no two-driver limit per manufacturer.' : 'Full-time seats require ' + data.fullTimeRole + ' and a team role.') : 'Saved defaults for ' + details.game;
       if (!isPreview) $('attendance-summary').textContent = '';
       const artworkPreview = $('attendance-artwork-preview');
       artworkPreview.hidden = !isPreview || !details.artwork && !details.imageFile;
@@ -348,7 +348,7 @@ $('attendance-form').oninput = () => {
   $('attendance-second-channel-field').hidden=!simpleVote;$('attendance-second-channel').disabled=!simpleVote;
   $('attendance-event-field').hidden=!simpleVote;$('attendance-event-name').required=simpleVote;
   $('attendance-track').hidden=simpleVote;$('attendance-track').disabled=simpleVote;$('attendance-track').required=!simpleVote;$('attendance-track-label').hidden=simpleVote;
-  $('attendance-lineup').hidden=simpleVote;$('attendance-lineup-label').hidden=simpleVote;
+  $('attendance-lineup').hidden=simpleVote||game==='Le Mans Ultimate';$('attendance-lineup-label').hidden=simpleVote||game==='Le Mans Ultimate';if(game==='Le Mans Ultimate')$('attendance-lineup').value='';
   $('attendance-emoji-setup').hidden=simpleVote;
   $('attendance-reminder-fields').hidden=simpleVote;
   $('attendance-role-help').hidden=simpleVote;
@@ -384,7 +384,7 @@ $('attendance-form').onsubmit = event => {
   if(secondChannel&&secondChannel===channel.value){$('discord-status').textContent='Choose two different Discord channels, or leave the second channel empty.';return;}
   const channelIds=secondChannel?[channel.value,secondChannel]:undefined;
   const openEntry = $('attendance-open-entry').checked;
-  const lineupRoleId = openEntry || $('attendance-game').value==='Open Class' ? '' : $('attendance-lineup').value;
+  const lineupRoleId = openEntry || ['Open Class','Le Mans Ultimate'].includes($('attendance-game').value) ? '' : $('attendance-lineup').value;
   const tier = $('attendance-tier').value;
   const series = $('attendance-series').value;
   const game = $('attendance-game').value;

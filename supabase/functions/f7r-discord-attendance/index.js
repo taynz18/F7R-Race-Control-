@@ -331,8 +331,9 @@ Deno.serve(async (request) => {
       return reply({saved:true});
     }
     if (openEntry !== false && (openEntry !== true || (!isAcc && !isLmu))) return reply({error:"Open entry is available for LMU and ACC."},400);
+    if(isLmu&&!openEntry&&(lineupRoleId||!['T1','T2'].includes(series)))return reply({error:'Choose LMU Tier 1 or Tier 2. New league attendance uses individual drivers and automatic car roles.'},400);
     const channel = channels.find(c=>c.id===channelId);
-    if (!channel || (!openEntry && !lineupRoleId && game === "Le Mans Ultimate" && !["WEC","ELMS","T1","T2"].includes(series)) || (!lineupRoleId && game === "F1" && !["T1","T2","T3","T4"].includes(tier)) || !["F1","F2","Le Mans Ultimate","Assetto Corsa","Assetto Corsa Competizione"].includes(game) ||
+    if (!channel || (isLmu&&!openEntry&&(lineupRoleId||!["T1","T2"].includes(series))) || (!lineupRoleId && game === "F1" && !["T1","T2","T3","T4"].includes(tier)) || !["F1","F2","Le Mans Ultimate","Assetto Corsa","Assetto Corsa Competizione"].includes(game) ||
         typeof track!=="string" || !track.trim() || track.length>100 || typeof notes!=="string" || notes.length>500 ||
         !Number.isSafeInteger(startsAt) || startsAt<=Date.now() || startsAt>8640000000000000 ||
         typeof nonce!=="string" || !/^[a-f0-9]{24}$/.test(nonce)) return reply({error:"Choose a channel, game, track, future race time and an F1 tier where applicable."},400);
@@ -347,6 +348,9 @@ Deno.serve(async (request) => {
     const fullTimeRoles = isLmuTier?roles.filter(role=>Object.values(fullTimeByClass).includes(role.id)):lineupRoleId ? roles.filter(role=>customLineup && role.id===customLineup.roleId) :
       preferred.length ? preferred : roles.filter(role=>compactRole(role.name)===eligibilityName);
     if (!openEntry && fullTimeRoles.length !== (isLmuTier?2:1)) return reply({error:lineupRoleId ? "The saved lineup role is unavailable. Reload attendance settings." : "Expected one Discord role named " + fullTimeRole + "."},400);
+    const lmuFullTime=isLmuTier?roles.filter(role=>compactRole(role.name)===compactRole('WEC Full Time Driver')):[];
+    if(isLmuTier&&lmuFullTime.length!==1)return reply({error:'Expected one Discord role named WEC Full Time Driver for LMU full-time eligibility.'},400);
+    const individualDrivers=isLmuTier,requiredFullTimeId=isLmuTier?lmuFullTime[0].id:undefined;
     let reminders;
     try { reminders = reminderSettings(input.reminders,startsAt,openEntry ? null : fullTimeRoles[0]?.id); }
     catch (error) { return reply({error:error.message},400); }
@@ -384,7 +388,7 @@ Deno.serve(async (request) => {
     }
     const tierRank=isLmuTier?Number(series.slice(1)):game==='F1'&&!openEntry?(['T1','T2','T3','T4'].includes(tier)&&!lineupRoleId?Number(tier.slice(1)):tierPolicy.F1.find(r=>r.id===fullTimeRoles[0]?.id)?.tier):undefined;
     const winnerSummary=await attendanceWinners({game,track:track.trim(),startsAt,tierRank,openEntry,lineup:customLineup?.name||(isLmu?series:tier)},service);
-    if (input.action === "preview") {const cardPages=await cardPreview({wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});return reply({teams:classTeams,fullTimeRole:openEntry ? null : fullTimeRoles.map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
+    if (input.action === "preview") {const cardPages=await cardPreview({wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:classTeams.map(t=>({name:t.name})),individualDrivers,tierRank,twoSeats:isAcc&&!openEntry,openEntry});return reply({teams:classTeams,individualDrivers,fullTimeRole:openEntry ? null : [...lmuFullTime,...fullTimeRoles].map(r=>r.name).join(' + '),openEntry,emojis,emojiAvailable:emojiResponse.ok,savedEmojis,cardPreview:cardPages?.[0]||null,cardPages});}
     const emojiIds = input.emojiIds ?? savedEmojis;
     if (!validEmojiIds(emojiIds)) return reply({error:"A selected emoji is no longer available. Preview the check-in again."},400);
     const teamField = (team) => {
@@ -397,7 +401,7 @@ Deno.serve(async (request) => {
     const classEmoji = name => classEmojiFor(emojis,name);
     const classIcons = Object.fromEntries(["Hypercar","LMGT3","GT3","Reserve"].map(name=>[name,classEmojiText(classEmoji(name))]));
     const roster = {...rosterEmbed([],lineupFields,isFormula(game),4096,classIcons,openEntry),image};
-    if (!await savePostConfig(guild,nonce,{layoutVersion:2,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),twoSeats:(isAcc || isLmu && (series==="WEC"||isLmuTier)) && !openEntry,fields:lineupFields,fullTimeId:openEntry||isLmuTier ? null : fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
+    if (!await savePostConfig(guild,nonce,{layoutVersion:2,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),individualDrivers,twoSeats:isAcc&&!openEntry,fields:lineupFields,fullTimeId:openEntry ? null : requiredFullTimeId||fullTimeRoles[0]?.id,...(fullTimeByClass?{fullTimeByClass}:{}),...(tierRank?{tierRank}:{}),tierPolicy,classIcons,openEntry},service)) {
       return reply({error:"Could not save the check-in role mappings."},502);
     }
     const checkInButtons = isLmu ? [
@@ -414,7 +418,7 @@ Deno.serve(async (request) => {
       embeds:[roster],
       components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
-    const png=await renderAttendanceCards([],{wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,twoSeats:(isAcc||isLmu&&(series==="WEC"||isLmuTier))&&!openEntry,openEntry});
+    const png=await renderAttendanceCards([],{wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,individualDrivers,tierRank,twoSeats:isAcc&&!openEntry,openEntry});
     const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim(),winnerSummary},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
     payload={...layout,allowed_mentions:payload.allowed_mentions,nonce,enforce_nonce:true};
     let body = JSON.stringify(payload);

@@ -13,6 +13,7 @@ function cardSurface(x,y,w,h,colour,rx=10){
 }
 export function teamCardsSvg(rows,config,logos={}){
  if(config.responseOnly)return reserveSummarySvg(rows,config.winnerSummary);
+ if(config.individualDrivers&&config.driverClass&&!config.circuitOnly&&!config.openEntry)return individualDriversSvg(config,logos);
  if(config.compactFormula&&!config.circuitOnly)return compactFormulaSvg(rows,config,logos);
  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at)),mapped=config.fields||[];
  const text=(x,y,value,size=24,fill='#f2f5fc',weight='normal')=>'<text x="'+x+'" y="'+y+'" font-family="Racing Sans One" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+xml(value)+'</text>';
@@ -57,6 +58,25 @@ export function compactFormulaSvg(rows,config,logos={}){
  }
  const series=config.game==='Assetto Corsa Competizione'?'ACC':config.game==='Le Mans Ultimate'?'LMU':config.game;
  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'">'+(config.continued?'':text(24,36,series+' · TEAMS & SEATS',32)+text(24,63,active.length+' drivers on the grid',20,'#9fb2c8'))+parts.join('')+'</svg>';
+}
+
+export function individualDriversSvg(config,logos={}){
+ const text=(x,y,value,size=30,fill='#f5f8ff',maxWidth=0)=>'<text x="'+x+'" y="'+y+'" font-family="Rajdhani" font-weight="600" font-size="'+size+'" fill="'+fill+'"'+(maxWidth?' data-max-width="'+maxWidth+'"':'')+'>'+xml(value)+'</text>';
+ const entries=config.driverEntries||[],className=config.driverClass,label=className==='LMGT3'?'LMGT3':'HYPERCAR';
+ let y=88,parts=[text(24,36,'LMU · TIER '+config.tierRank+' · '+label,32),text(24,65,(config.classTotal??entries.length)+' drivers checked in'+(config.continued?' · continued':''),22,'#9fb2c8')];
+ if(!entries.length){parts.push(cardSurface(24,y,912,112,className==='Hypercar'?'#ef63b5':'#25b69b',12),text(46,y+44,'Awaiting '+className+' check-ins',32),text(46,y+82,'Your assigned car appears automatically when you check in.',25,'#b6c8db'));y+=124;}
+ for(let i=0;i<entries.length;i+=2){
+  const pair=entries.slice(i,i+2).map(driver=>({driver,names:lines(driver.driver_name,26)}));
+  const h=105+Math.max(...pair.map(p=>p.names.length))*37;
+  pair.forEach(({driver,names},j)=>{const x=24+j*468,w=444,{colour,logo}=cardBrand(driver.team),car=driver.team.slice(className.length+3);
+   parts.push(cardSurface(x,y,w,h,colour),'<path d="M'+(x+3)+' '+(y+10)+'V'+(y+h-10)+'" stroke="'+colour+'" stroke-width="4"/>');
+   if(logos[logo])parts.push('<image href="'+logos[logo]+'" x="'+(x+14)+'" y="'+(y+10)+'" width="48" height="36" preserveAspectRatio="xMidYMid meet"/>');
+   parts.push(text(x+(logos[logo]?76:18),y+37,car.toUpperCase(),30,'#f5f8ff',logos[logo]?350:408),'<path d="M'+(x+18)+' '+(y+52)+'H'+(x+w-18)+'" stroke="'+colour+'" opacity=".4"/>');
+   names.forEach((name,k)=>parts.push(text(x+18,y+91+k*37,name,35,'#ffffff',408)));
+   parts.push(text(x+18,y+h-17,(driver.confirmed_at?'Confirmed reserve':'Full-time')+' · Tier '+config.tierRank,24,'#c6d6e7',408));
+  });y+=h+14;
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+(y+10)+'" viewBox="0 0 960 '+(y+10)+'">'+parts.join('')+'</svg>';
 }
 
 export function reserveSummarySvg(rows,winnerSummary){

@@ -69,12 +69,16 @@ Deno.serve(async (req) => {
   const blocked=checkingOut?null:tierRestriction(config,member.roles,raceClass);
   if(blocked)return privateReply(blocked);
   let team = matches.length === 1 ? matches[0].field.name : null;
+  if(config.individualDrivers&&!checkingOut){
+    if(picker)return privateReply('Cars are assigned automatically from your LMU roles. Use the Hypercar or LMGT3 check-in button.');
+    if(matches.length>1)return privateReply('You have more than one car role for this class. Ask an F7R admin to keep only your assigned car role, then check in again.');
+  }
   if (picker) {
     const selection = interaction.data.components?.filter(row=>/^car(?:-\d+)?$/.test(row.component?.custom_id ?? "")).flatMap(row=>row.component.values ?? []);
     const chosen = selection?.length === 1 && matches.find(({index})=>String(index)===selection[0]);
     if ((picker[1]==="acc" ? !isAcc : !isF1 && !raceClass) || !eligible || !chosen) return privateReply("That car is no longer available to you for this race. Try check-in again.");
     team = chosen.field.name;
-  } else if (!checkingOut && eligible && (openEntry || matches.length > 1)) {
+  } else if (!config.individualDrivers && !checkingOut && eligible && (openEntry || matches.length > 1)) {
     if (!isF1 && !raceClass && !isAcc) return privateReply("You have two car roles for this lineup. Ask an F7R admin to check them.");
     if (!matches.length) return privateReply("There are no cars to choose for this class.");
     if ((!openEntry && matches.length > 25) || matches.length > 125) return privateReply("Too many car choices are available for this event.");
@@ -131,5 +135,3 @@ Deno.serve(async (req) => {
   })().catch(()=>console.error("Discord check-in response failed.")));
   return Response.json({type:5,data:{flags:64}});
 });
-
-

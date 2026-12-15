@@ -14,8 +14,18 @@ async function logos(config){
  await Promise.all(names.map(async name=>{if(cache.has(name))return;try{const r=await fetch('https://racecontrol.f7r.co.uk/assets/teams/'+name,{signal:AbortSignal.timeout(2000)});if(r.ok){const b=new Uint8Array(await r.arrayBuffer());if(b.length<400000)cache.set(name,'data:image/png;base64,'+binary64(b));}}catch{} }));
  return Object.fromEntries(cache);
 }
-export function attendancePages(config){
+export function attendancePages(config,rows=[]){
  const pages=[];if(config.track)pages.push({...config,circuitOnly:true});
+ if(config.individualDrivers&&config.game==='Le Mans Ultimate'&&!config.openEntry){
+  const active=rows.filter(r=>!r.checked_out_at&&(r.placement==='Full-time'||r.confirmed_at));
+  for(const raceClass of ['Hypercar','LMGT3']){
+   const entries=active.filter(r=>r.team?.startsWith(raceClass+' · ')).sort((a,b)=>String(a.driver_name).localeCompare(String(b.driver_name)));
+   const size=2*Math.ceil(Math.max(8,Math.ceil(entries.length/3))/2);
+   if(!entries.length)pages.push({...config,driverEntries:[],driverClass:raceClass,hideCircuit:true,compactFormula:true});
+   for(let i=0;i<entries.length;i+=size)pages.push({...config,driverEntries:entries.slice(i,i+size),driverClass:raceClass,classTotal:entries.length,hideCircuit:true,compactFormula:true,continued:i>0});
+  }
+  pages.push({...config,responseOnly:true});return pages;
+ }
  const fields=config.fields||[];if(config.wideCards){const size=2*Math.ceil(Math.max(4,Math.ceil(fields.length/6))/2);for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true,compactFormula:true,continued:i>0});if(!fields.length)pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}if(config.game==='F1'){pages.push({...config,hideCircuit:true,compactFormula:true});pages.push({...config,responseOnly:true});return pages;}const size=Math.max(4,Math.ceil(fields.length/6));
  for(let i=0;i<fields.length;i+=size)pages.push({...config,fields:fields.slice(i,i+size),hideCircuit:true,compactFormula:true});
  if(!pages.length)pages.push({...config,hideCircuit:true});pages.push({...config,responseOnly:true});return pages;
@@ -24,7 +34,7 @@ export async function renderAttendanceCards(rows,config){
  if(!globalThis.Deno?.version?.deno)return null;
  try{
   const [mod,images,sport]=await Promise.all([engine(),logos(config),sportFont()]),font=Uint8Array.from(atob(fontBase64),c=>c.charCodeAt(0));
-  const pages=attendancePages(config),svgs=pages.map(page=>teamCardsSvg(rows,page,images)),text=await attendanceTextResources(svgs,font,sport);
+  const pages=attendancePages(config,rows),svgs=pages.map(page=>teamCardsSvg(rows,page,images)),text=await attendanceTextResources(svgs,font,sport);
   return pages.map((page,i)=>{const renderer=new mod.Resvg(inlineAttendanceText(svgs[i],text.faces,text.emojiImages),{fitTo:{mode:'width',value:page.compactFormula?1920:1440},font:{fontBuffers:text.buffers,defaultFontFamily:'Rajdhani',loadSystemFonts:false}});try{const rendered=renderer.render();try{return rendered.asPng();}finally{rendered.free();}}finally{renderer.free();}});
  }catch(e){console.error('Attendance card rendering failed',e.message);return null;}
 }

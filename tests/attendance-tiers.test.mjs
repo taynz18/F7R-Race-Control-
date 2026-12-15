@@ -30,23 +30,24 @@ async function apiScenario(patch={}){
  const body={action:'post',game:'Le Mans Ultimate',series:'T1',track:'Spa',startsAt:Date.now()+86400000,notes:'',nonce:'a'.repeat(24),channelId:channel,...patch};
  try{const r=await apiHandler(new Request('https://api.test',{method:'POST',headers:{Authorization:'Bearer admin','Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,data:await r.json(),calls,saved};}finally{globalThis.fetch=old;}
 }
-test('LMU tier posts keep both car-class buttons, normal cars/seats, and mention both matching full-time roles',async()=>{
- for(const tier of [1,2]){const r=await apiScenario({series:'T'+tier});assert.equal(r.status,200,JSON.stringify(r.data));const c=r.saved.get('a'.repeat(24));assert.equal(c.tierRank,tier);assert.deepEqual(c.fullTimeByClass,{Hypercar:hyper[tier-1],LMGT3:gt3[tier-1]});assert.equal(c.fullTimeId,null);assert.equal(c.twoSeats,true);assert.deepEqual(c.fields.map(f=>f.name),['Hypercar · Alpine','LMGT3 · Mercedes']);const post=JSON.parse(r.calls.find(c=>c.u.endsWith('/channels/'+channel+'/messages')).o.body);assert.deepEqual(messageActionRows(post)[0].components.map(b=>b.label),['Check in · Hypercar','Check in · LMGT3','Not participating']);assert.deepEqual(new Set(post.allowed_mentions.roles),new Set([hyper[tier-1],gt3[tier-1]]));assert.ok(r.saved.has(TIER_POLICY_KEY));}
+test('LMU tier posts keep both car-class buttons, automatic individual entries, and mention both matching full-time roles',async()=>{
+ for(const tier of [1,2]){const r=await apiScenario({series:'T'+tier});assert.equal(r.status,200,JSON.stringify(r.data));const c=r.saved.get('a'.repeat(24));assert.equal(c.tierRank,tier);assert.deepEqual(c.fullTimeByClass,{Hypercar:hyper[tier-1],LMGT3:gt3[tier-1]});assert.equal(c.fullTimeId,wec);assert.equal(c.twoSeats,false);assert.equal(c.individualDrivers,true);assert.deepEqual(c.fields.map(f=>f.name),['Hypercar · Alpine','LMGT3 · Mercedes']);const post=JSON.parse(r.calls.find(c=>c.u.endsWith('/channels/'+channel+'/messages')).o.body);assert.deepEqual(messageActionRows(post)[0].components.map(b=>b.label),['Check in · Hypercar','Check in · LMGT3','Not participating']);assert.deepEqual(new Set(post.allowed_mentions.roles),new Set([hyper[tier-1],gt3[tier-1]]));assert.ok(r.saved.has(TIER_POLICY_KEY));}
 });
-test('normal WEC and ELMS eligibility stays on the existing full-time roles and previews never post',async()=>{
- for(const [series,id] of [['WEC',wec],['ELMS',elms]]){const r=await apiScenario({series});assert.equal(r.status,200,JSON.stringify(r.data));const c=r.saved.get('a'.repeat(24));assert.equal(c.fullTimeId,id);assert.equal(c.fullTimeByClass,undefined);assert.equal(c.tierRank,undefined);}
- const r=await apiScenario({action:'preview'});assert.equal(r.status,200);assert.match(r.data.fullTimeRole,/LMU Hypercar Tier 1/);assert.match(r.data.fullTimeRole,/LMU GT3 Tier 1/);assert.ok(!r.calls.some(c=>c.u.endsWith('/messages')));
+test('new LMU attendance accepts only tiers while preview remains read-only',async()=>{
+ for(const series of ['WEC','ELMS']){const r=await apiScenario({series});assert.equal(r.status,400);assert.ok(!r.calls.some(c=>c.u.endsWith('/messages')));}
+ const r=await apiScenario({action:'preview'});assert.equal(r.status,200);assert.equal(r.data.individualDrivers,true);assert.match(r.data.fullTimeRole,/WEC Full Time Driver/);assert.match(r.data.fullTimeRole,/LMU Hypercar Tier 1/);assert.ok(!r.calls.some(c=>c.u.endsWith('/messages')));
 });
+
 test('existing F1 posts load the new global policy without rewriting the old post configuration',async()=>{
  const old=fetch,original={game:'F1',fields:[],fullTimeId:full[2]};globalThis.fetch=async u=>{assert.match(u,/guild_id=eq/);return Response.json([{post_key:TIER_POLICY_KEY,config:policy},{post_key:message,config:original}]);};try{const c=await readPostConfig({id:message},guild,'service');assert.equal(targetTier(c),3);assert.ok(tierRestriction(c,[f1[0]]));assert.equal(tierRestriction(c,[f1[3]]),null);}finally{globalThis.fetch=old;}
 });
 
-async function interactionScenario(config,memberRoles,{out=false,picker=false}={}){
+async function interactionScenario(config,memberRoles,{out=false,picker=false,selectedClass}={}){
  const calls=[],pending=[];let handler;
  let source=fs.readFileSync(new URL('../supabase/functions/f7r-discord-interactions/index.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/const key = await crypto.subtle.importKey\([^\n]+\);/,'const key={};');
  const context={console,Response,URLSearchParams,AbortSignal,TextEncoder,Date,Uint8Array,crypto:{subtle:{verify:async()=>true}},Deno:{env:{get:k=>env[k]},serve:h=>handler=h},readPostConfig:async()=>config,tierRestriction,fullTimeEligible,refreshDiscordRoster:async()=>true,fetch:async(u,o)=>{calls.push({u,o});return Response.json('Reserve');}};
  vm.createContext(context);vm.runInContext(source,context);context.EdgeRuntime={waitUntil:p=>pending.push(p)};
- const deadline=Math.floor(Date.now()/1000)+3600,cls=config.game==='F1'?'rsvp':'hyper';const custom=picker?'f7r-'+(config.game==='F1'?'f1':'hyper')+'-car:'+deadline:'f7r-team-'+(out?'out':cls)+':'+deadline;
+ const deadline=Math.floor(Date.now()/1000)+3600,cls=selectedClass||(config.game==='F1'?'rsvp':'hyper');const custom=picker?'f7r-'+(config.game==='F1'?'f1':'hyper')+'-car:'+deadline:'f7r-team-'+(out?'out':cls)+':'+deadline;
  const i={type:picker?5:3,application_id:'1004676760815796334',guild_id:guild,channel_id:channel,member:{roles:memberRoles,user:{id:driver,username:'Driver'}},message:{id:message,author:{id:'1004676760815796334'}},data:{custom_id:custom,components:[{component:{custom_id:'car-0',values:['0']}}]},token:'mock'};
  const r=await handler(new Request('https://api.test',{method:'POST',headers:{'x-signature-ed25519':'0'.repeat(128),'x-signature-timestamp':String(Math.floor(Date.now()/1000))},body:JSON.stringify(i)}));await Promise.all(pending);return {body:await r.json(),calls};
 }
@@ -67,4 +68,22 @@ test('tiered LMU accepts explicit LMU or WEC class car roles without adding gene
 test('staff reserve confirmation cannot bypass the down-tier rule on an existing attendance',async()=>{
  const old=fetch,calls=[];globalThis.fetch=async(u,o={})=>{calls.push({u,o});if(u.includes('/auth/'))return Response.json({id:'admin'});if(u.includes('/flag_admins'))return Response.json([{user_id:'admin'}]);if(u.endsWith('/channels/'+channel))return Response.json({guild_id:guild});if(u.endsWith('/messages/'+message))return Response.json({id:message,author:{id:'1004676760815796334'}});if(u.includes('/f7r_discord_post_config?'))return Response.json([{post_key:message,config:lmu(2)},{post_key:TIER_POLICY_KEY,config:policy}]);if(u.endsWith('/members/'+driver))return Response.json({roles:[hyper[0]]});throw Error('Unexpected '+u);};
  try{const r=await apiHandler(new Request('https://api.test',{method:'POST',headers:{Authorization:'Bearer admin','Content-Type':'application/json'},body:JSON.stringify({action:'confirm_reserve',channelId:channel,messageId:message,driverId:driver,team:'Hypercar · Alpine'})}));assert.equal(r.status,403);assert.match((await r.json()).error,/cannot reserve down/);assert.ok(!calls.some(c=>c.u.includes('/rpc/')));}finally{globalThis.fetch=old;}
+});
+
+test('individual LMU requires full-time status, matching class tier and car without a manufacturer seat limit',async()=>{
+ const config={...lmu(1),individualDrivers:true,twoSeats:false,fullTimeId:wec};
+ for(const [selectedClass,tierRole,carRole]of [['hyper',hyper[0],car],['gt3',gt3[0],gtCar]]){
+  for(const memberRoles of [[tierRole,carRole],[wec,carRole],[wec,tierRole],[wec,tierRole,carRole]]){
+   const r=await interactionScenario(config,memberRoles,{selectedClass});assert.equal(r.body.type,5);
+   const rpc=JSON.parse(r.calls.find(c=>c.u.includes('/rpc/')).o.body);assert.equal(rpc.p_full_time,memberRoles.length===3);assert.equal(rpc.p_f1,false);
+  }
+ }
+ const up=await interactionScenario(config,[wec,hyper[1],car]);assert.equal(JSON.parse(up.calls.find(c=>c.u.includes('/rpc/')).o.body).p_full_time,false);
+ const down=await interactionScenario({...config,...lmu(2),individualDrivers:true},[wec,hyper[0],gtCar],{selectedClass:'gt3'});assert.match(down.body.data.content,/cannot reserve down/);assert.equal(down.calls.length,0);
+});
+test('individual LMU rejects ambiguous car roles and old car pickers without writing votes',async()=>{
+ const config={...lmu(1),individualDrivers:true,twoSeats:false,fullTimeId:wec};
+ config.fields.push({name:'Hypercar · Ferrari',value:'<@&'+gtCar+'>'});
+ const ambiguous=await interactionScenario(config,[wec,hyper[0],car,gtCar]);assert.match(ambiguous.body.data.content,/more than one car role/);assert.equal(ambiguous.calls.length,0);
+ const picker=await interactionScenario(config,[wec,hyper[0],car],{picker:true});assert.match(picker.body.data.content,/assigned automatically/);assert.equal(picker.calls.length,0);
 });

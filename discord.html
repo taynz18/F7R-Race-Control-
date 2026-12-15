@@ -53,9 +53,9 @@
 <select id="attendance-tier"><option value="">Choose a tier</option><option>T1</option><option>T2</option><option>T3</option><option>T4</option></select>
 </div>
 <div id="attendance-series-field" hidden>
-<label for="attendance-series">Le Mans Ultimate series / tier</label>
-<select id="attendance-series"><option value="">Choose a series or tier</option><option>WEC</option><option>ELMS</option><option value="T1">Tier 1</option><option value="T2">Tier 2</option></select>
-<p class="small muted">WEC / ELMS use their existing full-time roles. Tier 1 / Tier 2 use the matching LMU class tier roles and existing car roles. Drivers can reserve into faster tiers, never slower tiers.</p>
+<label for="attendance-series">Le Mans Ultimate tier</label>
+<select id="attendance-series"><option value="">Choose a tier</option><option value="T1">Tier 1</option><option value="T2">Tier 2</option></select>
+<p class="small muted">Full-time entries require WEC Full Time Driver, the matching LMU class tier role and an assigned car role. Drivers check in to their class; their car is automatic. Multiple drivers can use the same manufacturer. Reserves can race up a tier, never down.</p>
 </div>
 <p id="attendance-role-help" class="small muted">A team role assigns the car. The full-time role for this tier or series is also required for a seat.</p>
 <label for="attendance-notes">Notes (optional)</label>
@@ -116,5 +116,3 @@
 <button type="button" class="secondary" id="settings-car-add">Add or update car mapping</button><ul id="settings-cars"></ul>
 <button type="button" class="primary" id="settings-save">Save game settings</button>
 </div><p id="settings-status" role="status"></p></details></div><p id="message" role="status"></p></main></body></html>
-
-
