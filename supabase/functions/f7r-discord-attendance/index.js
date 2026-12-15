@@ -406,7 +406,7 @@ Deno.serve(async (request) => {
     }
     const checkInButtons = isLmu ? [
       {type:2,style:3,label:"Check in · Hypercar",emoji:classEmoji("Hypercar"),custom_id:"f7r-team-hyper:"+time+":"+nonce},
-      {type:2,style:3,label:"Check in · LMGT3",emoji:classEmoji("LMGT3"),custom_id:"f7r-team-gt3:"+time+":"+nonce}
+      {type:2,style:isLmuTier?4:3,label:"Check in · LMGT3",emoji:classEmoji("LMGT3"),custom_id:"f7r-team-gt3:"+time+":"+nonce}
     ] : [{type:2,style:3,label:isAcc?"Check in · GT3":"Participating",...(isAcc?{emoji:classEmoji("GT3")} : {}),custom_id:"f7r-team-rsvp:"+time+":"+nonce}];
     const mentionRole = openEntry ? null : fullTimeRoles[0].id;
     const mentionRoles=openEntry?[]:fullTimeRoles.map(r=>r.id);
@@ -416,7 +416,7 @@ Deno.serve(async (request) => {
         (openEntry ? "\n**Open entry** · Choose your car and join the race." : "\n**Full-time drivers:** "+mentionRoles.map(id=>'<@&'+id+'>').join(' ')) + (notes.trim() ? "\n"+notes.trim() : ""),
       allowed_mentions:{parse:[],roles:mentionRoles}, nonce, enforce_nonce:true,
       embeds:[roster],
-      components:[{type:1,components:[...checkInButtons,{type:2,style:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
+      components:[{type:1,components:[...checkInButtons,{type:2,style:isLmuTier?2:4,label:"Not participating",custom_id:"f7r-team-out:"+time+":"+nonce}]}]
     };
     const png=await renderAttendanceCards([],{wideCards:true,winnerSummary,game,track:track.trim(),round:round.trim(),startsAt,lineup:customLineup?.name||(isLmu?series:tier),fields:lineupFields,individualDrivers,tierRank,twoSeats:isAcc&&!openEntry,openEntry});
     const layout=attendanceLayout({header:payload.content,config:{game,track:track.trim(),winnerSummary},imageCount:png?.length||0,artwork:image?.url,actions:payload.components,fallback:roster});
