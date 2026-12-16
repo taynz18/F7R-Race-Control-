@@ -3,6 +3,7 @@ import {attendanceLayout,ATTENDANCE_V2} from './attendance-layout.js';
 import {messageActionRows,messageComponents,attendanceHeader,messageArtwork} from './discord-message.js';
 import {raceDetails} from './attendance-circuit.js';
 import {renderAttendanceCards,cardEmbeds,discordCardBody} from './attendance-card-renderer.js';
+import {displayCarName} from './attendance-cards.js';
 import {refreshOpenClassRoster} from './open-class.js';
 import {TIER_POLICY_KEY} from './attendance-tiers.js';
 const api = "https://discord.com/api/v10";
@@ -61,7 +62,7 @@ export function rosterEmbed(rows, mapped, isF1, limit, classIcons = {}, openEntr
       let count = 0;
       for (const field of cars) {
         const emoji = /^<a?:\w+:\d{17,20}>/.exec(field.value)?.[0];
-        const car = clean(field.name.slice(className.length+3).replace(/^Porsche 911 GT3 R \(992\)$/, "Porsche 992"));
+        const car = clean(displayCarName(field.name.slice(className.length+3)));
         const drivers = active.filter(driver=>driver.team===field.name);
         count += drivers.length;
         manufacturers.push("**"+(emoji ? emoji+" " : "")+car+"**",

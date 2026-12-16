@@ -1,3 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {rosterEmbed} from '../supabase/functions/_shared/discord-roster.js';
+import {teamCardsSvg} from '../supabase/functions/_shared/attendance-cards.js';
+test('Porsche 992 graphic uses the corrected label without losing existing check-ins or merging the 911',()=>{
+ const old='GT3 · Porsche 911 GT3 R (992)',rows=[{driver_name:'Existing 992 driver',team:old,placement:'Full-time'}],fields=[{name:old},{name:'GT3 · Porsche 911 GT3 R'}];
+ const svg=teamCardsSvg(rows,{game:'Assetto Corsa Competizione',compactFormula:true,wideCards:true,fields});assert.match(svg,/PORSCHE 992 GT3 R/);assert.match(svg,/Existing 992 driver/);assert.match(svg,/PORSCHE 911 GT3 R/);assert.equal(rows[0].team,old);
+});
 test('Porsche 992 display keeps existing car identity and checked-in driver',()=>{const team='GT3 · Porsche 911 GT3 R (992)',fields=[{name:team,value:'<:porsche:1518597743512256512> <@&1550076348272214116>'}];const embed=rosterEmbed([{driver_name:'Driver One',team,placement:'Full-time'}],fields,false,4096,{});const text=JSON.stringify(embed);assert.match(text,/Porsche 992/);assert.doesNotMatch(text,/Porsche 911 GT3 R/);assert.match(text,/Driver One/);assert.equal(fields[0].name,team);assert.match(fields[0].value,/1550076348272214116/);});
-

@@ -110,6 +110,7 @@ async function requestDiscordAttendance(action, details) {
   return data;
 }
 async function discordAction(action, details = {}) {
+  const displayCarName=name=>String(name??'').replace(/^((?:GT3 · )?)Porsche 911 GT3 R \(992\)$/,'$1Porsche 992 GT3 R');
   if (!verified || discordBusy) return;
   discordBusy = true;
   const status = $('discord-status');
@@ -158,7 +159,7 @@ async function discordAction(action, details = {}) {
         }
         const teamLabel = document.createElement('strong');
         teamLabel.className = 'attendance-team-label';
-        teamLabel.textContent = team.name;
+        teamLabel.textContent = displayCarName(team.name);
         item.append(teamLabel);
         if (isPreview && !data.openEntry) {
           const badge = document.createElement('small');
@@ -262,7 +263,7 @@ async function discordAction(action, details = {}) {
           logo.alt = '';
           heading.append(logo);
         }
-        heading.append(' ' + group.name + ' · ' + drivers.length);
+        heading.append(' ' + displayCarName(group.name) + ' · ' + drivers.length);
         const list = document.createElement('ul');
         const f1Team = data.f1 && !['Reserves','Confirmed reserves','Not participating'].includes(group.name);
         const total = f1Team ? Math.max(2, drivers.length) : drivers.length;
@@ -288,7 +289,7 @@ async function discordAction(action, details = {}) {
             }).format(new Date(value)).replace(',', '');
             item.append(' ', stamp);
           }
-          if (driver?.confirmed_at && group.name === 'Confirmed reserves') item.append(' → ' + driver.team);
+          if (driver?.confirmed_at && group.name === 'Confirmed reserves') item.append(' → ' + displayCarName(driver.team));
           const moving = group.name === 'Confirmed reserves';
           if (driver && (group.name === 'Reserves' || moving) && details.channelId && data.teams.length) {
             const teamPicker = document.createElement('select');
@@ -298,7 +299,7 @@ async function discordAction(action, details = {}) {
               if (moving && team.name === driver.team) continue;
               const occupied = data.f1 && data.drivers.filter(row => !row.checked_out_at && row.team === team.name &&
                 (row.placement === 'Full-time' || row.confirmed_at)).length >= 2;
-              const option = new Option(team.name + (occupied ? ' · full' : ''), team.name);
+              const option = new Option(displayCarName(team.name) + (occupied ? ' · full' : ''), team.name);
               option.disabled = occupied;
               teamPicker.add(option);
             }

@@ -4,6 +4,7 @@ const xml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const brands=[
  [/mercedes/i,'Mercedes','#2dd4bf','mercedes.png'],[/red\s?bull(?!s)/i,'Red Bull Racing','#4778ff','red-bull.png'],[/ferrari/i,'Ferrari','#f04452','ferrari.png'],[/mclaren/i,'McLaren','#ff9a3b','mclaren.png'],[/aston/i,'Aston Martin','#25b69b','aston-martin.png'],[/alpine/i,'Alpine','#49b9ff','alpine.png'],[/racing\s?bulls/i,'Racing Bulls','#829bff','racing-bulls.png'],[/williams/i,'Williams','#70c7ff','williams.png'],[/haas/i,'Haas','#cfd4df','haas.png'],[/audi/i,'Audi','#f34d57','audi.png'],[/cadillac/i,'Cadillac','#d3bf88','cadillac.png'],[/porsche/i,'Porsche','#d5b469','porsche.png'],[/toyota/i,'Toyota','#ee4750','factory/toyota.png'],[/peugeot/i,'Peugeot','#9eafe3','factory/peugeot.png'],[/genesis/i,'Genesis','#ab98d8','factory/genesis.png'],[/lexus/i,'Lexus','#73c8b8','wec/lexus.lmu.gt3.2026.png'],[/bmw/i,'BMW','#73baff','bmw.png'],[/chevrolet|corvette/i,'Chevrolet','#e8be53','wec/corvette.gt3.lmu.2026.png'],[/ford/i,'Ford','#639eff','wec/ford.gt3.lmu.2026.png'],[/honda/i,'Honda','#ef6571','honda.png']];
 export function cardBrand(name){const b=brands.find(b=>b[0].test(name));return {colour:b?.[2]||'#8ca7c9',logo:b?.[3]};}
+export const displayCarName=name=>String(name??'').replace(/^((?:GT3 · )?)Porsche 911 GT3 R \(992\)$/,'$1Porsche 992 GT3 R');
 const lines=wrapCardLines;
 // Team colour rises smoothly from the bottom; no hard diagonal behind names.
 function cardSurface(x,y,w,h,colour,rx=10){
@@ -42,7 +43,7 @@ export function compactFormulaSvg(rows,config,logos={}){
  const large=config.wideCards===true;let y=config.continued?14:82,parts=[];
  for(let i=0;i<fields.length;i+=2){
   const cards=fields.slice(i,i+2).map(f=>{const drivers=active.filter(r=>r.team===f.name).sort((a,b)=>(a.seat||99)-(b.seat||99)),raceClass=/^(Hypercar|LMGT3|GT3) · /.exec(f.name)?.[1];
-   const name=f.name.replace(/^(Hypercar|LMGT3|GT3) · /,'').toUpperCase();
+   const name=displayCarName(f.name).replace(/^(Hypercar|LMGT3|GT3) · /,'').toUpperCase();
    const titles=formula?[name]:lines(name,large?21:24);
    const slots=capacity?[1,2].flatMap(seat=>{const d=drivers.find(r=>r.seat===seat)||drivers.filter(r=>r.seat==null)[seat-1];return lines(seat+' · '+(d?d.driver_name+(d.confirmed_at?' · Reserve':''):'Seat available'),large?26:30);}):drivers.length?drivers.flatMap(d=>lines(d.driver_name+(d.confirmed_at?' · Reserve':''),large?26:30)):['Awaiting check-ins'];
    return {f,drivers,slots,titles,raceClass};});
