@@ -1,5 +1,5 @@
 import {createService,APP_ID} from '../_shared/stewards.js';
-import {SERIES,validateSeatSettings,safeSeatRoles,seatSettings,publishSeatDesk} from '../_shared/seats.js';
+import {SERIES,validateSeatSettings,safeSeatRoles,seatSettings,publishSeatDesk,seatRequest,resumeSeatTicket,seatURL} from '../_shared/seats.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handleSeats(request,env=Deno.env.get.bind(Deno.env)){
  const origin=request.headers.get('origin'),headers={'Cache-Control':'no-store',Vary:'Origin','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};if(origins.has(origin))headers['Access-Control-Allow-Origin']=origin;
@@ -10,6 +10,10 @@ export async function handleSeats(request,env=Deno.env.get.bind(Deno.env)){
    const auth=await fetch(env('SUPABASE_URL')+'/auth/v1/user',{headers:{Authorization:'Bearer '+bearer,apikey:env('SUPABASE_ANON_KEY')}});if(!auth.ok)return reply({error:'Sign in again.'},401);
    const user=await auth.json(),s=createService(env);if(user.is_anonymous||!(await s.db('flag_admins?user_id=eq.'+user.id+'&select=user_id')).length)return reply({error:'Only approved Race Control admins can view seat requests.'},403);
    const input=await request.json(),settings=await seatSettings(s);
+   if(input.action==='resume_opening'){
+     const ticket=await resumeSeatTicket(s,await seatRequest(s,input.requestId));
+     return reply({id:ticket.id,series:ticket.series,number:ticket.number,status:ticket.status,url:seatURL(s,ticket)});
+   }
    if(input.action==='profiles'){
      const offset=input.offset??0;if(!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid profile page.');
      const profiles=await s.db('f7r_driver_profiles?guild_id=eq.'+s.guild+'&select=driver_id,full_name,gamertag,country,country_code,flag,series,nickname,updated_at&order=driver_id.asc&limit=500&offset='+offset);

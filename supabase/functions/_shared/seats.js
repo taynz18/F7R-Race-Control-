@@ -84,6 +84,14 @@ export async function openSeatTicket(s,t,actor){
  if(!t.profile.nickname_status){let nickname_status='applied';try{const member=await s.member(actor);if(member.nick!==t.profile.nickname)await s.discord('/guilds/'+s.guild+'/members/'+actor,'PATCH',{nick:t.profile.nickname});}catch{nickname_status='manual_needed';}t=await seatUpdate(s,t,{profile:{...t.profile,nickname_status}});}
  t=await seatUpdate(s,t,{status:'waiting'});return seatSummary(s,t);
 }
+export async function resumeSeatTicket(s,t){
+ if(t.status==='waiting'&&t.channel_id)return t;
+ if(t.status!=='opening'||t.profile.incomplete||!t.profile.nickname)throw Error('Only a previously confirmed ticket opening can be resumed.');
+ if(Date.now()-Date.parse(t.updated_at)<30000)throw Error('This ticket is already being opened. Wait 30 seconds before retrying.');
+ // Claim the saved revision so a second admin or driver cannot open it concurrently.
+ const previous=t.updated_at,claimed=await seatUpdate(s,t,{});
+ return openSeatTicket(s,{...claimed,updated_at:previous},claimed.driver_id);
+}
 export async function deleteSeat(s,t,actor,reason){
  if(['assigning','opening'].includes(t.status))throw Error('Finish opening the ticket or assigning the seat roles before deleting.');
  if(t.status==='deleted')return t;
