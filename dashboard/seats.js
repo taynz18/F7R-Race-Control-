@@ -34,6 +34,8 @@ $('move-tickets').onclick=()=>run(async()=>{
   status('Moving open tickets: '+(index+1)+' of '+pending.length+' · '+t.series+' '+t.number);
   try{const r=await api('move_open_ticket',{requestId:t.id});if(r.moved)moved++;}catch(e){outcomes.push(t.series+' '+t.number+': '+e.message);if(e.retryAfter){outcomes.push('Wait '+Math.ceil(e.retryAfter)+' seconds, then continue.');break;}}
   $('recovery-result').textContent=moved+' tickets moved. '+outcomes.join(' ');
+  await new Promise(resolve=>setTimeout(resolve,3000));
  }
- await load();$('recovery-result').textContent=moved+' tickets moved. '+outcomes.join(' ');
+ try{await load();}catch(e){outcomes.push(e.message);}
+ $('recovery-result').textContent=moved+' tickets moved. '+outcomes.join(' ');
 });
