@@ -76,7 +76,11 @@ export async function openSeatTicket(s,t,actor){
  const settings=await seatSettings(s);if(!settings?.config.enabled)throw Error('Seat requests are currently closed.');
  if(t.status==='draft')t=await seatUpdate(s,t,{status:'opening',snapshot:settings.config});
  else if(!t.channel_id&&Date.now()-Date.parse(t.updated_at)<30000)throw Error('Your ticket is being opened. Please wait 30 seconds and confirm again.');
- if(!t.channel_id){const channels=await s.discord('/guilds/'+s.guild+'/channels'),topic='F7R seat request '+t.id;let ch=channels.find(c=>c.topic===topic&&c.type===0);if(!ch)ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:t.snapshot.category_id,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},{id:t.driver_id,type:1,allow:'117760',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});t=await seatUpdate(s,t,{channel_id:ch.id});}
+ if(!t.channel_id){const channels=await s.discord('/guilds/'+s.guild+'/channels'),topic='F7R seat request '+t.id;let ch=channels.find(c=>c.topic===topic&&c.type===0);
+ if(!ch){
+   if(channels.filter(c=>c.parent_id===t.snapshot.category_id).length>=50)throw Error('The full-time seat ticket category is full. Your request is saved. Ask staff to free a channel, then confirm again.');
+   ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:t.snapshot.category_id,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},{id:t.driver_id,type:1,allow:'117760',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});
+ }t=await seatUpdate(s,t,{channel_id:ch.id});}
  if(!t.profile.nickname_status){let nickname_status='applied';try{const member=await s.member(actor);if(member.nick!==t.profile.nickname)await s.discord('/guilds/'+s.guild+'/members/'+actor,'PATCH',{nick:t.profile.nickname});}catch{nickname_status='manual_needed';}t=await seatUpdate(s,t,{profile:{...t.profile,nickname_status}});}
  t=await seatUpdate(s,t,{status:'waiting'});return seatSummary(s,t);
 }

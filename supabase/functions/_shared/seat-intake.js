@@ -4,7 +4,7 @@ const label=(name,component)=>({type:18,label:name,component});
 const input=(id,max,value)=>({type:4,custom_id:id,style:1,required:true,max_length:max,...(value?{value}: {})});
 const fields=i=>Object.fromEntries((i.data.components||[]).flatMap(r=>[r.component,...r.components||[]].filter(Boolean)).map(c=>[c.custom_id,c.value]));
 function preview(t){
- const p=t.profile;
+ const saved=t.profile,p={...saved,discord_name:saved.discord_name||saved.online_name,gamertag:saved.gamertag||saved.racing_name,real_name:saved.real_name||saved.racing_name,race_number:saved.race_number||'Not provided',lmu_class:saved.lmu_class||'Not specified (existing request)'};
  return {content:'**Confirm your '+t.series+' seat request**\nDiscord name: '+p.discord_name+'\nGamertag: '+p.gamertag+'\nReal name: '+p.real_name+'\nRace number: '+p.race_number+'\n'+(t.series==='LMU'?'Class: '+p.lmu_class+'\n':'')+'Country: '+p.country+' '+p.flag+'\nProposed server nickname: **'+p.nickname+'**\n'+(p.nickname_shortened?'The nickname is shortened to fit Discord; your full supplied name stays in the request.\n':'')+'This changes your nickname across the whole F7R server. Your private application keeps your supplied details. If Discord prevents the nickname change, staff will be notified and your ticket will still open.',components:rowButtons([button('Confirm and open ticket','f7r-seat-confirm:'+t.id+':'+t.revision,3),button('Cancel this draft','f7r-seat-cancel:'+t.id,4)])};
 }
 async function next(s,t){
@@ -40,6 +40,9 @@ export async function seatIntakeInteraction(i,s,defer){
    const profile={incomplete:true,intake,country_matches:matches,original_nickname:member.nick||null,online_name:intake.discord_name,racing_name:id==='LMU'?intake.real_name:intake.gamertag};
    let t=await s.db('rpc/f7r_seat_draft','POST',{p_guild:s.guild,p_driver:user.id,p_series:id,p_profile:profile,p_snapshot:config});if(Array.isArray(t))t=t[0];
    if(t.channel_id)return {content:'You already have an open '+id+' request: '+seatURL(s,t),components:[]};
+   if(t.status==='opening'&&!t.profile.incomplete&&t.profile.nickname){
+     const retry=preview(t);retry.content='Your saved '+t.series+' request #'+t.number+' has not opened yet. Your original details are kept below. Confirm again to retry opening it.\n\n'+retry.content;return retry;
+   }
    if(t.status!=='draft')throw Error('Your existing request is being processed. Please wait before trying again.');
    return next(s,t);
  });
