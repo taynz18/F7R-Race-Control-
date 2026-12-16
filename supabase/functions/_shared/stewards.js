@@ -57,6 +57,7 @@ export function createService(env,send=fetch) {
  };
  const discord=async(path,method='GET',body)=>{
    const r=await send('https://discord.com/api/v10'+path,{method,headers:{Authorization:'Bot '+token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   if(r.status===429){const limit=await r.json().catch(()=>({}));throw Object.assign(Error('Discord is busy. Try again shortly.'),{status:429,retryAfter:Number(limit.retry_after)||Number(r.headers.get('retry-after'))||60});}
    if(!r.ok)throw Object.assign(Error(r.status===403?'Discord permission denied. Check the bot’s View Channel, Send Messages, Embed Links and Manage Channels permissions.':r.status===429?'Discord is busy. Try again shortly.':'Discord request failed (HTTP '+r.status+').'),{status:r.status});
    return r.status===204?null:r.json();
  };

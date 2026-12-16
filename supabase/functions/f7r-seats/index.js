@@ -36,6 +36,6 @@ export async function handleSeats(request,env=Deno.env.get.bind(Deno.env)){
    }
    if(input.action==='publish'){if(!settings)throw Error('Save the desk settings first.');return reply(await publishSeatDesk(s,settings));}
    return reply({error:'Unknown seat request action.'},400);
- }catch(e){return reply({error:e.message||'Seat requests are unavailable.'},400);}
+ }catch(e){return reply({error:e.message||'Seat requests are unavailable.',...(e.retryAfter?{retryAfter:e.retryAfter}:{})},e.status===429?429:400);}
 }
 Deno.serve(request=>handleSeats(request));
