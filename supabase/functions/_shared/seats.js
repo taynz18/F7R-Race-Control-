@@ -36,12 +36,26 @@ export function seatProfile(series,fields){
 export async function seatSettings(s){return (await s.db('f7r_seat_settings?guild_id=eq.'+s.guild))[0];}
 export async function seatRequest(s,id){if(!uuidOK(id))throw Error('Invalid seat request.');const t=(await s.db('f7r_seat_requests?guild_id=eq.'+s.guild+'&id=eq.'+id))[0];if(!t)throw Error('Seat request not found.');return t;}
 export async function seatUpdate(s,t,changes){const rows=await s.db('f7r_seat_requests?guild_id=eq.'+s.guild+'&id=eq.'+t.id+'&revision=eq.'+t.revision,'PATCH',{...changes,revision:t.revision+1,updated_at:new Date().toISOString()});if(!rows?.length)throw Error('This request changed. Use its latest buttons and try again.');return rows[0];}
+export const seatCategory=(config,series)=>config?.series?.[series]?.category_id||config?.category_id;
+export async function moveSeatTicket(s,t){
+ if(!['waiting','assigning','opening'].includes(t.status)||!t.channel_id)throw Error('Only open seat tickets can be moved.');
+ const settings=await seatSettings(s),target=seatCategory(settings?.config,t.series);
+ if(!idOK(target))throw Error('Save the category for this game first.');
+ const channels=await s.discord('/guilds/'+s.guild+'/channels'),category=channels.find(c=>c.id===target&&c.type===4),ch=channels.find(c=>c.id===t.channel_id);
+ if(!category)throw Error('The game category no longer exists.');
+ if(!ch||ch.type!==0||ch.topic!=='F7R seat request '+t.id||!ch.name.startsWith(t.series.toLowerCase()+'-'+t.number+'-'))throw Error('This is not the verified open seat ticket. Nothing was moved.');
+ if(ch.parent_id===target)return {moved:false,category_id:target};
+ if(channels.filter(c=>c.parent_id===target).length>=50)throw Error('The game category is full. Nothing was moved.');
+ // Parent only: retain the ticket's own private permission overwrites and all content.
+ await s.discord('/channels/'+ch.id,'PATCH',{parent_id:target});
+ return {moved:true,category_id:target};
+}
 export function validateSeatSettings(c){
  if(!c||!idOK(c.desk_channel_id)||!idOK(c.category_id))throw Error('Choose the public desk channel and private ticket category.');
  const list=(v,required=false,max=25)=>{if(!Array.isArray(v)||v.length>max||required&&!v.length||v.some(id=>!idOK(id)))throw Error('Choose valid Discord roles (up to 25).');return [...new Set(v)];};
  const additional_desk_channel_ids=c.additional_desk_channel_ids||[];if(!Array.isArray(additional_desk_channel_ids)||additional_desk_channel_ids.length>2||additional_desk_channel_ids.some(id=>!idOK(id)||id===c.desk_channel_id)||new Set(additional_desk_channel_ids).size!==additional_desk_channel_ids.length)throw Error('Choose up to two different additional desk channels.');
  const staff_roles=list(c.staff_roles,true),series={};
- for(const name of Object.keys(SERIES)){const v=c.series?.[name]||{};series[name]={assignable_roles:list(v.assignable_roles||[],false,100),remove_roles:list(v.remove_roles||[])};if([...series[name].assignable_roles,...series[name].remove_roles].some(id=>staff_roles.includes(id))||series[name].remove_roles.some(id=>series[name].assignable_roles.includes(id)))throw Error('Staff, seat and waiting roles must be separate.');}
+ for(const name of Object.keys(SERIES)){const v=c.series?.[name]||{};if(v.category_id&&!idOK(v.category_id))throw Error('Choose a valid game ticket category.');series[name]={...(v.category_id?{category_id:v.category_id}:{}),assignable_roles:list(v.assignable_roles||[],false,100),remove_roles:list(v.remove_roles||[])};if([...series[name].assignable_roles,...series[name].remove_roles].some(id=>staff_roles.includes(id))||series[name].remove_roles.some(id=>series[name].assignable_roles.includes(id)))throw Error('Staff, seat and waiting roles must be separate.');}
  return {desk_channel_id:c.desk_channel_id,additional_desk_channel_ids,category_id:c.category_id,staff_roles,series,enabled:c.enabled===true};
 }
 export async function safeSeatRoles(s,ids){const [roles,bot]=await Promise.all([s.discord('/guilds/'+s.guild+'/roles'),s.member(APP_ID)]);const top=Math.max(0,...roles.filter(r=>bot.roles.includes(r.id)).map(r=>r.position)),permissions=roles.filter(r=>r.id===s.guild||bot.roles.includes(r.id)).reduce((v,r)=>v|BigInt(r.permissions||0),0n);if(ids.length&&!(permissions&8n)&&!(permissions&268435456n))throw Error('The bot needs Manage Roles.');for(const id of ids){const r=roles.find(r=>r.id===id);if(!r||id===s.guild||r.managed||r.position>=top||(BigInt(r.permissions||0)&(8n|16n|32n|268435456n|134217728n|4n|2n|8192n|536870912n|1099511627776n)))throw Error('Only ordinary seat roles below the bot may be assigned or removed.');}return roles;}
@@ -76,10 +90,11 @@ export async function openSeatTicket(s,t,actor){
  const settings=await seatSettings(s);if(!settings?.config.enabled)throw Error('Seat requests are currently closed.');
  if(t.status==='draft')t=await seatUpdate(s,t,{status:'opening',snapshot:settings.config});
  else if(!t.channel_id&&Date.now()-Date.parse(t.updated_at)<30000)throw Error('Your ticket is being opened. Please wait 30 seconds and confirm again.');
+ const targetCategory=seatCategory(settings.config,t.series)||seatCategory(t.snapshot,t.series);
  if(!t.channel_id){const channels=await s.discord('/guilds/'+s.guild+'/channels'),topic='F7R seat request '+t.id;let ch=channels.find(c=>c.topic===topic&&c.type===0);
  if(!ch){
-   if(channels.filter(c=>c.parent_id===t.snapshot.category_id).length>=50)throw Error('The full-time seat ticket category is full. Your request is saved. Ask staff to free a channel, then confirm again.');
-   ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:t.snapshot.category_id,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},{id:t.driver_id,type:1,allow:'117760',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});
+   if(channels.filter(c=>c.parent_id===targetCategory).length>=50)throw Error('The full-time seat ticket category is full. Your request is saved. Ask staff to free a channel, then confirm again.');
+   ch=await s.discord('/guilds/'+s.guild+'/channels','POST',{name:seatChannelName(t),topic,type:0,parent_id:targetCategory,permission_overwrites:[{id:s.guild,type:0,allow:'0',deny:'1024'},{id:APP_ID,type:1,allow:'117776',deny:'0'},{id:t.driver_id,type:1,allow:'117760',deny:'0'},...t.snapshot.staff_roles.map(id=>({id,type:0,allow:'117760',deny:'0'}))]});
  }t=await seatUpdate(s,t,{channel_id:ch.id});}
  if(!t.profile.nickname_status){let nickname_status='applied';try{const member=await s.member(actor);if(member.nick!==t.profile.nickname)await s.discord('/guilds/'+s.guild+'/members/'+actor,'PATCH',{nick:t.profile.nickname});}catch{nickname_status='manual_needed';}t=await seatUpdate(s,t,{profile:{...t.profile,nickname_status}});}
  t=await seatUpdate(s,t,{status:'waiting'});return seatSummary(s,t);
