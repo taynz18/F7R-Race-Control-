@@ -1,5 +1,5 @@
 import {saveProfilePhoto,profilePhotoUrl} from '../_shared/career-avatar.js';
-import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail,nameKey} from '../_shared/career-model.js';
+import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail,nameKey,countsForCareer} from '../_shared/career-model.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send=fetch){
  const origin=request.headers.get('origin'),headers={'Cache-Control':'no-store',Vary:'Origin','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS',...(origins.has(origin)?{'Access-Control-Allow-Origin':origin}:{})};
@@ -22,7 +22,8 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
    return reply({link:await db('rpc/f7r_career_link_action','POST',{actor:user.id,action:input.action,driver:input.driverKey||null,request_id:input.requestId||null,email:user.email,message:input.note||''})});
   }
   if(!['refresh','directory','profile','session'].includes(input.action))return reply({error:'Unknown profile action.'},400);
-  const [manifest,index]=await Promise.all([db('f7r_league_archive?select=source_id,name,archived,imported_at&order=source_id&limit=300'),db('f7r_career_seasons?select=source_id,imported_at,version:payload->>version&limit=300')]);
+  const [archiveManifest,index]=await Promise.all([db('f7r_league_archive?select=source_id,name,archived,imported_at&order=source_id&limit=300'),db('f7r_career_seasons?select=source_id,imported_at,version:payload->>version&limit=300')]);
+  const manifest=archiveManifest.filter(countsForCareer);
   const stale=manifest.filter(m=>!index.some(i=>i.source_id===m.source_id&&Date.parse(i.imported_at)===Date.parse(m.imported_at)&&i.version==='3'));
   if(input.action==='refresh'){
    for(const meta of stale.slice(0,2)){
@@ -39,7 +40,7 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
   if(input.action==='directory')return reply({drivers:directory,seasons:manifest.map(({source_id,name,archived})=>({id:source_id,name,archived})),stale:stale.length,indexed:seasons.length,total:manifest.length});
   if(typeof input.driverKey!=='string'||input.driverKey.length>180)throw Error('Choose a driver.');
   const selected=directory.find(d=>d.key===input.driverKey);if(!selected)return reply({error:'Driver not found.'},404);
-  const records=await db('rpc/f7r_career_records','POST',{keys:selected.aliasKeys});
+  const records=(await db('rpc/f7r_career_records','POST',{keys:selected.aliasKeys})).filter(countsForCareer);
   for(const s of records)for(const d of s.drivers)d.key=input.driverKey;
   if(input.action==='session'){
    if(typeof input.resultId!=='string'||input.resultId.length>500)throw Error('Choose a session result.');

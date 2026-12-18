@@ -30,6 +30,18 @@ test('in-game and steward penalties stay separate and never change championship 
  const detail=careerSessionDetail({...raw,driverInfo:{discord:'private-contact'},laps:[{lapNumber:1,lapTimeMs:90000}],stints:[{stintNumber:1,tyreCompound:'Hard'}]});assert.equal(detail.laps.length,1);assert.equal(detail.stints.length,1);assert.ok(!JSON.stringify(detail).includes('private-contact'));
 });
 globalThis.Deno={serve:()=>{},env:{get:()=>undefined}};
+test('friendly social seasons never affect career totals, records, history or directory',()=>{
+ const competitive=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),meta);
+ const raw=snapshot([driver('Răzvan 🇷🇴',{fastestLapTimeMs:1000,penalties:{inGamePenaltySeconds:99}})]);
+ raw.standings={seasonStatistics:{driverStandings:[{driverName:'Răzvan 🇷🇴',positions:{wins:50,podiums:50,polePositions:50,fastestLaps:50},participation:{racesParticipated:50},points:10000}]}};
+ for(const socialMeta of [{...meta,source_id:57,name:'Friendly season renamed'},{...meta,source_id:999,name:' F7 SOCIAL RACES '}]){
+  const social=indexCareerSeason(raw,socialMeta);
+  assert.deepEqual(careerProfile([competitive,social],'rlt:7'),careerProfile([competitive],'rlt:7'));
+  assert.deepEqual(careerDirectory([competitive,social]),careerDirectory([competitive]));
+  assert.equal(careerProfile([social],'rlt:7'),null);
+  assert.equal(careerProfile([competitive,social],'rlt:7',socialMeta.source_id),null);
+ }
+});
 const {handleCareers}=await import('../supabase/functions/f7r-careers/index.js');
 const env=k=>({SUPABASE_URL:'https://test.db',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'private'})[k];
 const req=action=>new Request('https://api.test',{method:'POST',headers:{Authorization:'Bearer token',Origin:'https://racecontrol.f7r.co.uk','Content-Type':'application/json'},body:JSON.stringify({action,actor:'owner',isOwner:true})});
@@ -48,3 +60,4 @@ test('session inspector matches the selected RLT driver and excludes private con
  const r=await handleCareers(request(resultId),env,send);assert.equal(r.status,200);const body=await r.json();assert.equal(body.detail.laps[0].lapNumber,1);assert.ok(!JSON.stringify(body).includes('DO_NOT_EXPOSE'));
  assert.equal((await handleCareers(request('another-drivers-result'),env,send)).status,400);
 });
+
