@@ -7,3 +7,14 @@
 #results-body td[data-podium="1"]{color:var(--gold)}
 #results-body td[data-podium="2"]{color:#c6cedb}
 #results-body td[data-podium="3"]{color:#cd9664}
+
+/* User-supplied platform marks, kept compact with accessible platform names. */
+#driver-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.platform-badges{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.platform-badge{display:inline-flex;align-items:center;justify-content:center;width:44px;height:32px;overflow:hidden;border-radius:6px;flex:none}
+.platform-badge img{display:block;max-width:none;object-fit:contain}
+.platform-playstation{background:#fff}
+.platform-playstation img{width:40px;height:28px}
+.platform-xbox img{width:64px;height:36px;flex:none}
+.platform-steam img{width:34px;height:36px;clip-path:circle(43.5% at 50% 48%)}
+.driver-card .platform-badges{margin-top:3px}
