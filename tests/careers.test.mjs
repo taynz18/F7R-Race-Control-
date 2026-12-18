@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {indexCareerSeason,careerDirectory,careerProfile} from '../supabase/functions/_shared/career-model.js';
+import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail} from '../supabase/functions/_shared/career-model.js';
 const meta={source_id:1,name:'LMU Tier 1 Season 2',archived:false,imported_at:'2026-12-18T00:00:00Z'};
 const driver=(driverName,extra={})=>({driverName,status:'Finished',classInfo:{uniqueName:'hypercar',classPosition:1},classificationPosition:4,fastestLapTimeMs:90000,lapsCompleted:30,driverPoints:'25',...extra});
 const snapshot=(drivers,seats=[{driverName:'Răzvan 🇷🇴',driverId:7}])=>({lineups:{seats},events:[{eventId:2,event:{round:1,eventDate:'2026-12-18',track:{trackName:'Fuji',uniqueName:'fuji.gp'}},sessions:[{sessionInfo:{sessionId:'race',sessionType:'Race',completedStatus:'Completed'},drivers}]}]});
@@ -22,6 +22,11 @@ test('RLT official season totals take priority and sector records ignore invalid
 test('unclassified positions never display as P-1 and game records remain separate',()=>{
  const s=snapshot([driver('Răzvan 🇷🇴',{classInfo:null,classificationPosition:-1,status:'DNF'})]);const first=indexCareerSeason(s,meta);assert.equal(careerProfile([first],'rlt:7').results[0].position,null);
  const f1=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),{...meta,name:'TIER 1 SEASON 13'}),f2=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),{...meta,source_id:2,name:'FORMULA 2 SEASON 9'});assert.equal(careerProfile([f1,f2],'rlt:7').tracks.length,2);
+});
+test('in-game and steward penalties stay separate and never change championship points',()=>{
+ const raw=driver('Răzvan 🇷🇴',{penalties:{inGamePenaltySeconds:5,stewardPenaltySeconds:10,inGamePenaltyPositions:1,stewardPenaltyPositions:2,totalPenaltyPoints:3,inGamePenalties:[{offense:'Track limits',action:'Time',penaltySeconds:5,lapNumber:4}],stewardPenalties:[{offense:'Collision',penaltySeconds:10}]}});
+ const p=careerProfile([indexCareerSeason(snapshot([raw]),meta)],'rlt:7');assert.equal(p.stats.inGamePenaltySeconds,5);assert.equal(p.stats.stewardPenaltySeconds,10);assert.equal(p.stats.totalPenaltyPositions,3);assert.equal(p.stats.penaltyPoints,3);assert.equal(p.stats.points,25);assert.equal(p.results[0].penalties.inGame[0].lapNumber,4);
+ const detail=careerSessionDetail({...raw,driverInfo:{discord:'private-contact'},laps:[{lapNumber:1,lapTimeMs:90000}],stints:[{stintNumber:1,tyreCompound:'Hard'}]});assert.equal(detail.laps.length,1);assert.equal(detail.stints.length,1);assert.ok(!JSON.stringify(detail).includes('private-contact'));
 });
 globalThis.Deno={serve:()=>{},env:{get:()=>undefined}};
 const {handleCareers}=await import('../supabase/functions/f7r-careers/index.js');

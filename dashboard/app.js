@@ -133,7 +133,7 @@ async function refreshRaces(){
  finally{refreshing=false}
 }
 async function signOut(){
-  ++generation;isReceiverAdmin=false;if($('stewards-link'))$('stewards-link').hidden=true;member=null;race=null;demo=false;await stopFlags();$('flags').hidden=true;$('sign-out').textContent='Sign out';await detach();resetView();$('dashboard').hidden=true;$('connection').hidden=true;$('login').hidden=false;
+  ++generation;isReceiverAdmin=false;if($('stewards-link'))$('stewards-link').hidden=true;member=null;race=null;demo=false;await stopFlags();$('flags').hidden=true;$('sign-out').textContent='Sign out';await detach();resetView();$('dashboard').hidden=true;$('login').hidden=false;
   if(client){const {error}=await client.auth.signOut({scope:'local'});if(error)authMessage('Signed out of this view; session cleanup failed. Reload before signing in again.');else authMessage('Signed out.')}
 }
 async function openAccount(user,g=++generation){
@@ -175,9 +175,8 @@ $('login-form').onsubmit=async e=>{
   }catch(e){authMessage(e.message)}finally{authenticating=false;$('sign-in').disabled=!client}
 };
 $('sign-out').onclick=signOut;$('search').oninput=render;
-$('setup-tab').onclick=()=>{$('flags').hidden=true;$('flags-tab').classList.remove('active');$('login').hidden=true;$('dashboard').hidden=true;$('connection').hidden=false;$('setup-tab').classList.add('active');$('live-tab').classList.remove('active')};
-function showLive(){$('flags').hidden=true;$('flags-tab').classList.remove('active');$('connection').hidden=true;$('dashboard').hidden=!(member||demo);$('login').hidden=!!(member||demo);$('setup-tab').classList.remove('active');$('live-tab').classList.add('active')}
-$('live-tab').onclick=showLive;$('back').onclick=showLive;
+function showLive(){$('flags').hidden=true;$('flags-tab').classList.remove('active');$('dashboard').hidden=!(member||demo);$('login').hidden=!!(member||demo);$('live-tab').classList.add('active')}
+$('live-tab').onclick=showLive;
 function demoDrivers(){
  const names=['Apex','Vortex','Phoenix','Storm','Nova','Ghost','Falcon','Blaze','Echo','Drift','Raven','Pulse','Atlas','Comet','Frost','Rogue','Viper','Orion','Titan','Zenith','Shadow','Spark'];
  const teams=[484,477,476,480,481,479,485,482,483,486,478];
@@ -205,8 +204,8 @@ async function start(){try{
 async function showFlags(){
  if(demo)await signOut();
  if(!member){$('auth-message').textContent='Sign in with your F7R account to view live flags. Admin approval is required to send signals.';showLive();return}
- $('login').hidden=true;$('dashboard').hidden=true;$('connection').hidden=true;$('flags').hidden=false;
- $('flags-tab').classList.add('active');$('live-tab').classList.remove('active');$('setup-tab').classList.remove('active');
+ $('login').hidden=true;$('dashboard').hidden=true;$('flags').hidden=false;
+ $('flags-tab').classList.add('active');$('live-tab').classList.remove('active');
 }
 $('flags-tab').onclick=showFlags;$('banner-flags').onclick=showFlags;$('flags-logout').onclick=signOut;
 
@@ -248,4 +247,3 @@ function demoMapData(){
  const drivers=demoDrivers().map((d,i)=>({...d,world_position:{x:points[i*8].x,z:points[i*8].z},motion_stale:false}));
  return {format:2026,track_id:7,track_map:{bins:192,points},drivers};
 }
-

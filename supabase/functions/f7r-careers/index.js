@@ -1,4 +1,4 @@
-import {indexCareerSeason,careerDirectory,careerProfile} from '../_shared/career-model.js';
+import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail,nameKey} from '../_shared/career-model.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send=fetch){
  const origin=request.headers.get('origin'),headers={'Cache-Control':'no-store',Vary:'Origin','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS',...(origins.has(origin)?{'Access-Control-Allow-Origin':origin}:{})};
@@ -19,9 +19,9 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
    if(typeof (input.note??'')!=='string'||(input.note||'').length>500)throw Error('Keep the note under 500 characters.');
    return reply({link:await db('rpc/f7r_career_link_action','POST',{actor:user.id,action:input.action,driver:input.driverKey||null,request_id:input.requestId||null,email:user.email,message:input.note||''})});
   }
-  if(!['refresh','directory','profile'].includes(input.action))return reply({error:'Unknown profile action.'},400);
+  if(!['refresh','directory','profile','session'].includes(input.action))return reply({error:'Unknown profile action.'},400);
   const [manifest,index]=await Promise.all([db('f7r_league_archive?select=source_id,name,archived,imported_at&order=source_id&limit=300'),db('f7r_career_seasons?select=source_id,imported_at,version:payload->>version&limit=300')]);
-  const stale=manifest.filter(m=>!index.some(i=>i.source_id===m.source_id&&Date.parse(i.imported_at)===Date.parse(m.imported_at)&&i.version==='2'));
+  const stale=manifest.filter(m=>!index.some(i=>i.source_id===m.source_id&&Date.parse(i.imported_at)===Date.parse(m.imported_at)&&i.version==='3'));
   if(input.action==='refresh'){
    for(const meta of stale.slice(0,2)){
     const payload=(await db('f7r_league_archive?source_id=eq.'+meta.source_id+'&select=payload_gzip_base64'))[0]?.payload_gzip_base64;if(!payload||payload.length>15000000)throw Error('This season could not be read.');
@@ -39,6 +39,17 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
   const selected=directory.find(d=>d.key===input.driverKey);if(!selected)return reply({error:'Driver not found.'},404);
   const records=await db('rpc/f7r_career_records','POST',{keys:selected.aliasKeys});
   for(const s of records)for(const d of s.drivers)d.key=input.driverKey;
+  if(input.action==='session'){
+   if(typeof input.resultId!=='string'||input.resultId.length>500)throw Error('Choose a session result.');
+   const record=records.flatMap(s=>s.drivers.map(driver=>({s,driver,result:driver.results.find(r=>r.id===input.resultId)}))).find(r=>r.result);
+   if(!record)throw Error('Session result not found.');
+   const meta=manifest.find(s=>s.source_id===record.s.source_id),encoded=(await db('f7r_league_archive?source_id=eq.'+meta.source_id+'&select=payload_gzip_base64'))[0]?.payload_gzip_base64;
+   if(!encoded||encoded.length>15000000)throw Error('Session data is unavailable.');
+   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),snapshot=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+   const event=snapshot.events?.find(e=>e.eventId===record.result.eventId),session=event?.sessions?.find(s=>s.sessionInfo.sessionId===record.result.sessionId),matches=session?.drivers?.filter(d=>nameKey(d.driverName)===nameKey(record.driver.name)&&(d.classInfo?.uniqueName||d.classInfo?.name||d.car?.className||'Overall')===record.result.class)||[];
+   if(matches.length!==1)throw Error('This session cannot be matched safely to the driver.');
+   return reply({detail:careerSessionDetail(matches[0])});
+  }
   const profile=careerProfile(records,input.driverKey,input.seasonId);if(!profile)return reply({error:'No records found for this driver.'},404);return reply({profile,stale:stale.length});
  }catch(e){return reply({error:e.message||'Driver profiles are temporarily unavailable.'},400);}
 }

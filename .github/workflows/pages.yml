@@ -61,13 +61,13 @@ jobs:
         run: |
           mkdir -p public/assets
           cp -R dashboard public/dashboard
-          rm -f public/dashboard/dotd.js public/dashboard/dotd.css
+          rm -f public/dashboard/dotd.js public/dashboard/dotd.css public/dashboard/grid.js public/dashboard/history.js public/dashboard/race-data.js public/dashboard/race-data-model.js
           cp -R assets/teams public/assets/teams
           cp -R assets/liveries public/assets/liveries
           cp -R assets/tyres public/assets/tyres
           cp -R assets/circuits public/assets/circuits
           cp -R assets/commentary public/assets/commentary
-          cp careers.html commentary.html index.html dotd.html history.html race-data.html league.html grid.html tournament.html admin.html discord.html stewards.html pace.html seats.html driver-profiles.html admin.css admin.js config.json manifest.webmanifest public/
+          cp careers.html commentary.html index.html dotd.html league.html tournament.html admin.html discord.html stewards.html pace.html seats.html driver-profiles.html admin.css admin.js config.json manifest.webmanifest public/
           cp assets/f7r-logo.png assets/f7r-favicon.png assets/f7r-app.ico assets/f7r-home-*.png public/assets/
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -80,4 +80,3 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-
