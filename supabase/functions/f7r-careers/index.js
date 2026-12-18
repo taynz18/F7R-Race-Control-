@@ -1,3 +1,4 @@
+import {saveProfilePhoto,profilePhotoUrl} from '../_shared/career-avatar.js';
 import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail,nameKey} from '../_shared/career-model.js';
 const origins=new Set(['https://racecontrol.f7r.co.uk','https://taynz18.github.io']);
 export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send=fetch){
@@ -10,6 +11,7 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
   const db=async(path,method='GET',body)=>{const r=await send(base+'/rest/v1/'+path,{method,headers:{apikey:env('SUPABASE_SERVICE_ROLE_KEY'),Authorization:'Bearer '+env('SUPABASE_SERVICE_ROLE_KEY'),'Content-Type':'application/json',Prefer:method==='POST'?'resolution=merge-duplicates,return=representation':'return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.code==='23505'?'This driver or account is already linked. Refresh and check the request.':e.message||'Driver profiles are temporarily unavailable.');}return r.json();};
   const input=await request.json();
   const isOwner=(await db('f7r_career_owner?user_id=eq.'+user.id+'&select=user_id')).length===1;
+  if(input.action==='avatar_upload')return reply(await saveProfilePhoto({user,db,send,base,service:env('SUPABASE_SERVICE_ROLE_KEY'),image:input.image}));
   if(input.action==='account')return reply({isOwner,links:await db('f7r_career_links?user_id=eq.'+user.id+'&order=created_at.desc&limit=20')});
   if(input.action==='review_list'){if(!isOwner)return reply({error:'Only the profile owner can review links.'},403);return reply({requests:await db('f7r_career_links?order=created_at.desc&limit=500')});}
   if(['request','cancel','approve','reject','revoke'].includes(input.action)){
@@ -50,7 +52,7 @@ export async function handleCareers(request,env=Deno.env.get.bind(Deno.env),send
    if(matches.length!==1)throw Error('This session cannot be matched safely to the driver.');
    return reply({detail:careerSessionDetail(matches[0])});
   }
-  const profile=careerProfile(records,input.driverKey,input.seasonId);if(!profile)return reply({error:'No records found for this driver.'},404);return reply({profile,stale:stale.length});
+  const profile=careerProfile(records,input.driverKey,input.seasonId);if(!profile)return reply({error:'No records found for this driver.'},404);profile.avatarUrl=await profilePhotoUrl({driverKey:input.driverKey,db,send,base,service:env('SUPABASE_SERVICE_ROLE_KEY')}).catch(()=>null);return reply({profile,stale:stale.length});
  }catch(e){return reply({error:e.message||'Driver profiles are temporarily unavailable.'},400);}
 }
 Deno.serve(request=>handleCareers(request));
