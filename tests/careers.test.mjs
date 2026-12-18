@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
 import {indexCareerSeason,careerDirectory,careerProfile,careerSessionDetail} from '../supabase/functions/_shared/career-model.js';
 const meta={source_id:1,name:'LMU Tier 1 Season 2',archived:false,imported_at:'2026-12-18T00:00:00Z'};
 const driver=(driverName,extra={})=>({driverName,status:'Finished',classInfo:{uniqueName:'hypercar',classPosition:1},classificationPosition:4,fastestLapTimeMs:90000,lapsCompleted:30,driverPoints:'25',...extra});
@@ -39,4 +40,11 @@ test('ordinary admins and forged request metadata cannot approve or list private
 test('anonymous and unconfirmed accounts cannot access careers; account queries are scoped to the real user',async()=>{
  for(const user of [{id:'x',is_anonymous:true},{id:'x'}])assert.equal((await handleCareers(req('directory'),env,async()=>Response.json(user))).status,403);
  const calls=[],r=await handleCareers(req('account'),env,async url=>{calls.push(url);return Response.json(url.endsWith('/auth/v1/user')?{id:'real-account',email_confirmed_at:'yes'}:[]);});assert.equal(r.status,200);assert.ok(calls.at(-1).includes('user_id=eq.real-account'));
+});
+test('session inspector matches the selected RLT driver and excludes private contact fields',async()=>{
+ const raw=snapshot([driver('Răzvan 🇷🇴',{driverInfo:{discord:'DO_NOT_EXPOSE'},laps:[{lapNumber:1,lapTimeMs:90000,isValid:true}]})]),indexed=indexCareerSeason(raw,meta),resultId=indexed.drivers[0].results[0].id;
+ const send=async url=>{if(url.endsWith('/auth/v1/user'))return Response.json({id:'viewer',email_confirmed_at:'yes'});if(url.includes('f7r_career_owner'))return Response.json([]);if(url.includes('payload_gzip_base64'))return Response.json([{payload_gzip_base64:gzipSync(JSON.stringify(raw)).toString('base64')}]);if(url.includes('f7r_league_archive'))return Response.json([meta]);if(url.includes('rpc/f7r_career_records'))return Response.json([structuredClone(indexed)]);if(url.includes('version:payload'))return Response.json([{...meta,version:'3'}]);if(url.includes('drivers:payload'))return Response.json([{source_id:1,drivers:indexed.directory}]);throw Error('Unexpected data access');};
+ const request=id=>new Request('https://api.test',{method:'POST',headers:{Authorization:'Bearer token','Content-Type':'application/json'},body:JSON.stringify({action:'session',driverKey:'rlt:7',resultId:id})});
+ const r=await handleCareers(request(resultId),env,send);assert.equal(r.status,200);const body=await r.json();assert.equal(body.detail.laps[0].lapNumber,1);assert.ok(!JSON.stringify(body).includes('DO_NOT_EXPOSE'));
+ assert.equal((await handleCareers(request('another-drivers-result'),env,send)).status,400);
 });
