@@ -1,0 +1,33 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {indexCareerSeason,careerDirectory,careerProfile} from '../supabase/functions/_shared/career-model.js';
+const meta={source_id:1,name:'LMU Tier 1 Season 2',archived:false,imported_at:'2026-12-18T00:00:00Z'};
+const driver=(driverName,extra={})=>({driverName,status:'Finished',classInfo:{uniqueName:'hypercar',classPosition:1},classificationPosition:4,fastestLapTimeMs:90000,lapsCompleted:30,driverPoints:'25',...extra});
+const snapshot=(drivers,seats=[{driverName:'Răzvan 🇷🇴',driverId:7}])=>({lineups:{seats},events:[{eventId:2,event:{round:1,eventDate:'2026-12-18',track:{trackName:'Fuji',uniqueName:'fuji.gp'}},sessions:[{sessionInfo:{sessionId:'race',sessionType:'Race',completedStatus:'Completed'},drivers}]}]});
+test('career identity uses exact RLT IDs and keeps ambiguous driver names apart',()=>{
+ const first=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),meta);assert.equal(first.drivers[0].key,'rlt:7');
+ const rename=indexCareerSeason(snapshot([driver('New Name')],[{driverName:'New Name',driverId:7}]),{...meta,source_id:2});assert.equal(careerDirectory([first,rename]).length,1);
+ const fallback=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')],[]),{...meta,source_id:3});assert.equal(careerDirectory([first,fallback]).length,1);
+ const conflict=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')],[{driverName:'Răzvan 🇷🇴',driverId:8}]),{...meta,source_id:4});assert.equal(careerDirectory([first,conflict,fallback]).length,3);
+});
+test('completed class classifications count, duplicate sessions and unfinished results do not invent wins',()=>{
+ const s=snapshot([driver('Răzvan 🇷🇴')]);s.events[0].sessions.push(s.events[0].sessions[0],{sessionInfo:{sessionId:'incomplete',sessionType:'Race',completedStatus:'InProgress'},drivers:[driver('Răzvan 🇷🇴')]});
+ const indexed=indexCareerSeason(s,meta),p=careerProfile([indexed],'rlt:7');assert.equal(p.stats.wins,1);assert.equal(p.results.length,1);assert.equal(p.stats.fastestLaps,null);assert.equal(p.results[0].position,1);assert.equal(p.results[0].overallPosition,4);
+ const dnf=careerProfile([indexCareerSeason(snapshot([driver('Răzvan 🇷🇴',{status:'Dnf'})]),meta)],'rlt:7');assert.equal(dnf.stats.wins,0);assert.equal(dnf.stats.finished,0);
+});
+test('RLT official season totals take priority and sector records ignore invalid laps',()=>{
+ const s=snapshot([driver('Răzvan 🇷🇴',{laps:[{isValid:false,lapTimeMs:70000,sector1TimeMs:100},{isValid:true,lapTimeMs:90000,sector1TimeMs:30000}]})]);
+ s.standings={seasonStatistics:{driverStandings:[{driverName:'Răzvan 🇷🇴',positions:{wins:3,podiums:5,fastestLaps:2},participation:{racesParticipated:8,racesFinished:7},points:{formatted:'134.5',raw:1345}}]}};
+ const indexed=indexCareerSeason(s,meta),p=careerProfile([indexed],'rlt:7');assert.equal(p.stats.wins,3);assert.equal(p.stats.starts,8);assert.equal(p.stats.fastestLaps,2);assert.equal(p.stats.points,134.5);assert.equal(p.tracks[0].sectors[0],30000);assert.ok(!JSON.stringify(indexed).includes('discord'));
+});
+globalThis.Deno={serve:()=>{},env:{get:()=>undefined}};
+const {handleCareers}=await import('../supabase/functions/f7r-careers/index.js');
+const env=k=>({SUPABASE_URL:'https://test.db',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'private'})[k];
+const req=action=>new Request('https://api.test',{method:'POST',headers:{Authorization:'Bearer token',Origin:'https://racecontrol.f7r.co.uk','Content-Type':'application/json'},body:JSON.stringify({action,actor:'owner',isOwner:true})});
+test('ordinary admins and forged request metadata cannot approve or list private link requests',async()=>{
+ const calls=[],send=async(url,o)=>{calls.push(url);return Response.json(url.endsWith('/auth/v1/user')?{id:'ordinary-admin',email_confirmed_at:'today'}:[]);};
+ for(const action of ['approve','reject','revoke','review_list']){calls.length=0;const r=await handleCareers(req(action),env,send);assert.equal(r.status,403);assert.equal(calls.length,2);assert.ok(!calls.some(c=>c.includes('career_links')||c.includes('/rpc/')));}
+});
+test('anonymous and unconfirmed accounts cannot access careers; account queries are scoped to the real user',async()=>{
+ for(const user of [{id:'x',is_anonymous:true},{id:'x'}])assert.equal((await handleCareers(req('directory'),env,async()=>Response.json(user))).status,403);
+ const calls=[],r=await handleCareers(req('account'),env,async url=>{calls.push(url);return Response.json(url.endsWith('/auth/v1/user')?{id:'real-account',email_confirmed_at:'yes'}:[]);});assert.equal(r.status,200);assert.ok(calls.at(-1).includes('user_id=eq.real-account'));
+});
