@@ -19,6 +19,10 @@ test('RLT official season totals take priority and sector records ignore invalid
  s.standings={seasonStatistics:{driverStandings:[{driverName:'Răzvan 🇷🇴',positions:{wins:3,podiums:5,fastestLaps:2},participation:{racesParticipated:8,racesFinished:7},points:{formatted:'134.5',raw:1345}}]}};
  const indexed=indexCareerSeason(s,meta),p=careerProfile([indexed],'rlt:7');assert.equal(p.stats.wins,3);assert.equal(p.stats.starts,8);assert.equal(p.stats.fastestLaps,2);assert.equal(p.stats.points,134.5);assert.equal(p.tracks[0].sectors[0],30000);assert.ok(!JSON.stringify(indexed).includes('discord'));
 });
+test('unclassified positions never display as P-1 and game records remain separate',()=>{
+ const s=snapshot([driver('Răzvan 🇷🇴',{classInfo:null,classificationPosition:-1,status:'DNF'})]);const first=indexCareerSeason(s,meta);assert.equal(careerProfile([first],'rlt:7').results[0].position,null);
+ const f1=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),{...meta,name:'TIER 1 SEASON 13'}),f2=indexCareerSeason(snapshot([driver('Răzvan 🇷🇴')]),{...meta,source_id:2,name:'FORMULA 2 SEASON 9'});assert.equal(careerProfile([f1,f2],'rlt:7').tracks.length,2);
+});
 globalThis.Deno={serve:()=>{},env:{get:()=>undefined}};
 const {handleCareers}=await import('../supabase/functions/f7r-careers/index.js');
 const env=k=>({SUPABASE_URL:'https://test.db',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'private'})[k];

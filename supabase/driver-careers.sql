@@ -55,8 +55,8 @@ begin
  if action='request' then
   if exists(select 1 from public.f7r_career_links where user_id=actor and status in ('pending','approved')) then raise exception 'You already have a pending or approved driver link.'; end if;
   if (select count(*) from public.f7r_career_links where user_id=actor and created_at>now()-interval '1 day')>=5 then raise exception 'Please wait before sending another request.'; end if;
-  select d->>'name' into selected_name from public.f7r_career_seasons s join public.f7r_league_archive a using(source_id),jsonb_array_elements(s.payload->'drivers') d where not a.archived and d->>'key'=driver and d->>'active'='true' and d->>'identity'='rlt' limit 1;
-  if selected_name is null then raise exception 'Choose a current RLT driver.'; end if;
+  select d->>'name' into selected_name from public.f7r_career_seasons s join public.f7r_league_archive a using(source_id),jsonb_array_elements(s.payload->'drivers') d where d->>'key'=driver and d->>'identity'='rlt' order by a.archived,s.imported_at desc limit 1;
+  if selected_name is null then raise exception 'Choose an available RLT driver.'; end if;
   if exists(select 1 from public.f7r_career_links where driver_key=driver and status='approved') then raise exception 'This driver profile is already linked. Contact F7R to resolve it.'; end if;
   insert into public.f7r_career_links(user_id,driver_key,driver_name,account_email,note) values(actor,driver,selected_name,email,message) returning * into ticket;
  else
