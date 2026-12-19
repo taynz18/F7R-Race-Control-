@@ -18,3 +18,12 @@
 .platform-xbox img{width:64px;height:36px;flex:none}
 .platform-steam img{width:34px;height:36px;clip-path:circle(43.5% at 50% 48%)}
 .driver-card .platform-badges{margin-top:3px}
+
+/* Compact circuit outlines and existing team branding. */
+.career-track-map{float:right;width:32%;max-width:140px;height:118px;margin:0 0 8px 12px;color:var(--purple)}
+.circuit[data-session-kind="race"] .career-track-map{color:var(--gold)}
+.circuit .sector-row{clear:both;flex-wrap:wrap;gap:6px 16px}
+.career-map-credit{grid-column:1/-1;font-size:10px}
+.career-map-credit a{color:var(--muted)}
+td .career-car{display:flex;align-items:center;gap:7px;margin-top:3px}
+.career-team-logo{width:26px;height:22px;object-fit:contain;flex:none}
