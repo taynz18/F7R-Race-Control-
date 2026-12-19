@@ -1,0 +1,46 @@
+{
+  "alpine": {
+    "file": "f1-alpine.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/alpine/2026alpinelogowhite.webp"
+  },
+  "astonmartin": {
+    "file": "f1-astonmartin.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/astonmartin/2026astonmartinlogowhite.webp"
+  },
+  "audi": {
+    "file": "f1-audi.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/audi/2026audilogowhite.webp"
+  },
+  "cadillac": {
+    "file": "f1-cadillac.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/cadillac/2026cadillaclogowhite.webp"
+  },
+  "ferrari": {
+    "file": "f1-ferrari.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/ferrari/2026ferrarilogowhite.webp"
+  },
+  "haasf1team": {
+    "file": "f1-haasf1team.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/haasf1team/2026haasf1teamlogowhite.webp"
+  },
+  "mclaren": {
+    "file": "f1-mclaren.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/mclaren/2026mclarenlogowhite.webp"
+  },
+  "mercedes": {
+    "file": "f1-mercedes.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/mercedes/2026mercedeslogowhite.webp"
+  },
+  "racingbulls": {
+    "file": "f1-racingbulls.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/racingbulls/2026racingbullslogowhite.webp"
+  },
+  "redbullracing": {
+    "file": "f1-redbullracing.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/redbullracing/2026redbullracinglogowhite.webp"
+  },
+  "williams": {
+    "file": "f1-williams.png",
+    "source": "https://media.formula1.com/image/upload/c_lfill,w_48/q_auto/v1740000001/common/f1/2026/williams/2026williamslogowhite.webp"
+  }
+}

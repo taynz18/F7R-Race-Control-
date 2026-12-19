@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Broadcast Studio · F7R Race Control</title>
+<link rel="icon" href="../assets/f7r-favicon.png">
+<link rel="stylesheet" href="./broadcast-render.css?v=1">
+<link rel="stylesheet" href="./broadcast-panel.css?v=1">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script defer src="./session.js?v=1"></script>
+<script defer src="./broadcast-graphics.js?v=1"></script>
+<script defer src="./broadcast-trackmap.js?v=1"></script>
+<script defer src="./broadcast-motion.js?v=1"></script>
+<script defer src="./broadcast-validate.js?v=1"></script>
+<script defer src="./broadcast-panel.js?v=1"></script>
+</head><body class="broadcast-desk">
+<header class="broadcast-top"><a href="../" class="broadcast-back"><img src="../assets/f7r-logo.png" alt="F7R"><span>Race Control</span></a><a href="../#flags">Race flags ↗</a></header>
+<main class="broadcast-main">
+<div class="broadcast-title"><div><h1>Broadcast Studio</h1><p id="access">Public · view only</p></div><span id="connection" class="link-status" data-state="offline">Connecting…</span></div>
+<section class="broadcast-card">
+<div class="program-heading"><div><h2>Broadcast preview</h2><p id="program-meta">Waiting for the broadcast engine</p></div><span class="demo-label">SIMULATION ONLY</span></div>
+<div id="stage" class="broadcast-stage"><div id="program-canvas" class="canvas"></div><div id="offline-message" class="offline-message"><strong>Broadcast engine offline</strong><span>When an approved admin connects the studio, its preview appears here.</span></div></div>
+<p class="broadcast-note">A read-only preview of the connected studio's demo graphics, not the gameplay video or live race results. For the actual broadcast, use the live Twitch player on Race Control.</p>
+</section>
+<section class="broadcast-card flags-card"><h2>Official Race Control signal</h2><div class="official-flag" id="flag"><span id="flag-name">Connecting…</span><span id="flag-message"></span></div><a href="../#flags">Open existing Race Flags ↗</a></section>
+<section id="admin-controls" class="broadcast-card admin-card" hidden>
+<div class="program-heading"><div><h2>Broadcast controls</h2><p>Approved Race Control admins only</p></div><span class="admin-label">ADMIN</span></div>
+<p id="command-feedback" role="status" aria-live="polite">Start the connected Windows studio to use these controls.</p>
+<div class="control-grid">
+<label>Game<select id="game" data-remote><option value="F1">Formula 1</option><option value="LMU">Le Mans Ultimate</option></select></label>
+<label>Featured driver<select id="selected" data-remote></select></label>
+<label>Comparison driver<select id="opponent" data-remote></select></label>
+<label>Track<select id="track" data-remote></select></label>
+<label>Event title<input id="event" maxlength="70" data-remote></label>
+<div class="control-actions"><button id="previous" data-remote>Previous driver</button><button id="next" data-remote>Next driver</button><button id="pause" data-remote>Pause demo</button><button id="hide" class="danger" data-remote>Hide all</button></div>
+</div>
+<h3>Graphics</h3><div id="graphics" class="remote-graphics"></div>
+<h3>Overlay position</h3><div class="layout-grid">
+<label>Graphic<select id="layout-graphic" data-remote></select></label>
+<label>X<input id="position-x" type="number" min="0" max="1900" data-remote></label>
+<label>Y<input id="position-y" type="number" min="0" max="1060" data-remote></label>
+<label>Scale<input id="position-scale" type="number" min=".25" max="2.5" step=".01" data-remote></label>
+<button id="apply-position" data-remote>Apply layout</button></div>
+<div class="host-tools"><h3>Streaming computer</h3><p>Extract F7R Broadcast Studio V0.6, run START_F7R_CONNECTED.bat and enter your existing Race Control admin login in the Windows command window. Leave it running.</p><a class="host-button" href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">Open local Studio ↗</a><label>OBS browser source (streaming PC only)<input readonly value="http://127.0.0.1:8765/overlay"></label><small>Local drag editing and keyboard/wheel bindings stay on the Windows computer. This page never writes official flags.</small></div>
+</section>
+<section id="viewer-note" class="broadcast-card viewer-note"><a href="../">Sign in through Race Control</a> if you are an approved admin. Everyone else can view the preview without an account.</section>
+<footer><a href="./broadcast-assets/BRAND-SOURCES.md">Brand sources</a> · <a href="./broadcast-assets/CIRCUITS-LICENSE.txt">Circuit licence</a> · <a href="./broadcast-assets/OPENTRACKDATA-LICENSE.txt">OpenTrackData licence</a></footer>
+</main></body></html>
