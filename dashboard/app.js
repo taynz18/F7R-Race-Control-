@@ -1,3 +1,4 @@
+import {initAccountTools} from './account-tools.js?v=1';
 import {renderTrackMap} from './track-map.js?v=battery-map1';
 import {lapTime,reading,driverName,energy,batteryCharge,feedState,acceptsSnapshot,damageAlert,penaltyLabel,currentLiveRace,safetyPeriod,inPitLane,GridChanges} from './model.js?v=battery-map1';
 import {renderCar} from './car-view.js?v=0.4.1';
@@ -189,6 +190,7 @@ async function start(){try{
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.supabase_url)||!c.supabase_publishable_key?.startsWith('sb_publishable_'))throw Error('Set the Supabase project URL and publishable key in config.json.');
  if(!window.supabase)throw Error('Sign-in library did not load. Check your internet connection.');
  client=window.supabase.createClient(c.supabase_url,c.supabase_publishable_key,{auth: window.F7RAuth.options()});
+ if(typeof initAccountTools==='function')initAccountTools(client,c).catch(console.error);
  client.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_OUT'&&member&&!member.guest)setTimeout(signOut,0);
   if(event==='SIGNED_IN'&&session?.user&&!authenticating&&(!member||member.guest))setTimeout(()=>openAccount(session.user).catch(e=>authMessage(e.message)),0);

@@ -8,6 +8,7 @@ on:
       - 'commentary.html'
       - 'assets/commentary/**'
       - 'manifest.webmanifest'
+      - 'push-sw.js'
       - 'assets/f7r-home-*.png'
       - 'history.html'
       - 'race-data.html'
@@ -67,7 +68,7 @@ jobs:
           cp -R assets/tyres public/assets/tyres
           cp -R assets/circuits public/assets/circuits
           cp -R assets/commentary public/assets/commentary
-          cp careers.html commentary.html index.html dotd.html league.html tournament.html admin.html discord.html stewards.html pace.html seats.html driver-profiles.html admin.css admin.js config.json manifest.webmanifest public/
+          cp careers.html commentary.html index.html dotd.html league.html tournament.html admin.html discord.html stewards.html pace.html seats.html driver-profiles.html admin.css admin.js config.json manifest.webmanifest push-sw.js public/
           cp assets/f7r-logo.png assets/f7r-favicon.png assets/f7r-app.ico assets/f7r-home-*.png public/assets/
       - uses: actions/upload-pages-artifact@v3
         with:
